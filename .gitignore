@@ -1,0 +1,9 @@
+# 运行时数据、日志、备份、依赖与构建产物
+/runtime/
+/_backup/
+/logs/
+/data/
+**/node_modules/
+/src/common/dist/
+/src/daemon/production/
+*.log
