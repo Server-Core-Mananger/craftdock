@@ -1,6 +1,6 @@
 import Instance from "../../instance/instance";
 import InstanceCommand from "../base/command";
-import { MCServerStatus, toNumber } from "craftdock-common";
+import { MCServerStatus, toNumber } from "@server-core-mananger/craftdock-common";
 
 export default class PingJavaMinecraftServerCommand extends InstanceCommand {
   constructor() {

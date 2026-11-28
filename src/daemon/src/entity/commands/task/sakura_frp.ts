@@ -7,7 +7,7 @@ import Instance from "../../instance/instance";
 import logger from "../../../service/log";
 import { $t } from "../../../i18n";
 import { getCommonHeaders } from "../../../common/network";
-import { ProcessWrapper } from "craftdock-common";
+import { ProcessWrapper } from "@server-core-mananger/craftdock-common";
 import { downloadFileToLocalFile } from "../../../service/download";
 
 // Sakura Frp (natfrp.com) tunnel client.

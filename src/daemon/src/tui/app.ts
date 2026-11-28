@@ -1,4 +1,4 @@
-import { systemInfo } from "craftdock-common";
+import { systemInfo } from "@server-core-mananger/craftdock-common";
 import InstanceSubsystem from "../service/system_instance";
 import logger from "../service/log";
 import type { AppLike, IView, MessageLevel } from "./base";

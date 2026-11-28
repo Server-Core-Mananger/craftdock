@@ -7,7 +7,7 @@ import { DefaultDocker } from "./docker_service";
 import Docker from "dockerode";
 import fs from "fs-extra";
 import iconv from "iconv-lite";
-import { toText } from "craftdock-common";
+import { toText } from "@server-core-mananger/craftdock-common";
 import path from "path";
 import { EventEmitter } from "stream";
 import { IInstanceProcess } from "../entity/instance/interface";

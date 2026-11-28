@@ -1,7 +1,7 @@
 import { ChildProcess, spawn } from "child_process";
 import EventEmitter from "events";
 import fs from "fs-extra";
-import { killProcess } from "craftdock-common";
+import { killProcess } from "@server-core-mananger/craftdock-common";
 import { $t } from "../../../i18n";
 import logger from "../../../service/log";
 import { getRunAsUserParams } from "../../../tools/system_user";

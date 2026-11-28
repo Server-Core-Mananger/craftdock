@@ -1,6 +1,6 @@
 import fs from "fs-extra";
 import iconv from "iconv-lite";
-import { ProcessWrapper } from "craftdock-common";
+import { ProcessWrapper } from "@server-core-mananger/craftdock-common";
 import StreamZip from "node-stream-zip";
 import os from "os";
 import path from "path";

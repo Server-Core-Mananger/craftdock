@@ -1,6 +1,6 @@
 import EventEmitter from "events";
 import fs from "fs-extra";
-import { InstanceStreamListener, QueryMapWrapper } from "craftdock-common";
+import { InstanceStreamListener, QueryMapWrapper } from "@server-core-mananger/craftdock-common";
 import os from "os";
 import path from "path";
 import { Socket } from "socket.io";

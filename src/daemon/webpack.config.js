@@ -68,7 +68,7 @@ module.exports = {
     ? [...OPTIONAL_NATIVE_EXTERNALS, externalNativeNodeBinary]
     : [
         nodeExternals({
-          allowlist: ["craftdock-common"]
+          allowlist: ["@server-core-mananger/craftdock-common"]
         })
       ],
   output: {
@@ -79,7 +79,7 @@ module.exports = {
     extensions: [".ts", ".js"],
     alias: {
       "@languages": path.resolve(__dirname, "../languages"),
-      "craftdock-common": path.resolve(__dirname, "../common/src/index.ts")
+      "@server-core-mananger/craftdock-common": path.resolve(__dirname, "../common/src/index.ts")
     }
   }
 };

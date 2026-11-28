@@ -18,7 +18,7 @@
     "@languages": "../languages"
   },
   "optionalDependencies": {
-    "craftdock-common": "file:../common"
+    "@server-core-mananger/craftdock-common": "file:../common"
   },
   "dependencies": {
     "@koa/router": "^10.0.0",

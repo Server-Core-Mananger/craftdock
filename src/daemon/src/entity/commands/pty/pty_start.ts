@@ -1,7 +1,7 @@
 import { ChildProcess, ChildProcessWithoutNullStreams, spawn } from "child_process";
 import EventEmitter from "events";
 import fs from "fs-extra";
-import { killProcess } from "craftdock-common";
+import { killProcess } from "@server-core-mananger/craftdock-common";
 import os from "os";
 import path from "path";
 import readline from "readline";

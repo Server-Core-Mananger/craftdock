@@ -1,8 +1,15 @@
 {
-  "name": "craftdock-common",
+  "name": "@server-core-mananger/craftdock-common",
   "version": "1.2.0",
   "description": "CraftDock common layer",
   "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  },
   "homepage": "https://github.com/Server-Core-Mananger/craftdock",
   "author": "mmm, OrangeArc655743, OrangeArtc0915",
   "license": "Apache-2.0",

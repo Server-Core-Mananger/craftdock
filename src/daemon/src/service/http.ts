@@ -1,6 +1,6 @@
 import Koa from "koa";
 import koaBody from "koa-body";
-import { removeTrail } from "craftdock-common";
+import { removeTrail } from "@server-core-mananger/craftdock-common";
 import { globalConfiguration } from "../entity/config";
 import { uploadFileCheckMiddleware, uploadSpeedLimitMiddleware } from "../middlewares/precheck";
 import koaRouter from "../routers/http_router";
