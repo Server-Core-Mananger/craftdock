@@ -50,16 +50,9 @@ src/
 start-craftdock.bat
 ```
 
-## npm 包
+## 分发
 
-共享层 `craftdock-common` 已发布到 GitHub Packages（作用域 `@server-core-mananger`）：
-
-```bash
-npm config set @server-core-mananger:registry https://npm.pkg.github.com
-npm install @server-core-mananger/craftdock-common
-```
-
-包默认为私有，安装需要带 `read:packages` 的 GitHub Token；如需公开访问，可在组织 Packages 页面把可见性改为 Public。仓库内的 daemon 仍用 `file:../common` 本地链接构建，发布新版本时推 `common-v*` 标签或手动触发 `Publish craftdock-common` 工作流即可。
+发布版通过 GitHub Releases 提供：`craftdock-<version>-windows-amd64.zip`，解压后运行 `start-craftdock.bat`。不通过 npm 分发。
 
 ## 许可
 
