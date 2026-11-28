@@ -3,7 +3,7 @@ import { blessed, c, displayWidth, padDisplay, PAL, truncateDisplay, type UiKey 
 import { openExternal } from "../service/browser";
 import { t } from "../lang";
 
-const SITE = "https://orangeartc0915.github.io/Server-core-manager/projects/";
+const SITE = "https://server-core-mananger.github.io/projects/";
 const QQ_GROUP = "1131093424";
 
 interface ProjectLink {
