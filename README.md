@@ -1,14 +1,12 @@
 <div align="center">
-
-# CraftDock
-
-**Minecraft 服务器管理器，专为 Windows Server Core 设计：下载、启动、备份、内网穿透，一个终端界面搞定。**
-
-<a href="https://github.com/Server-Core-Mananger/craftdock/stargazers"><img src="https://img.shields.io/github/stars/Server-Core-Mananger/craftdock?style=flat-square&color=e3b341" alt="stars"></a>
-<a href="https://github.com/Server-Core-Mananger/craftdock/blob/main/src/LICENSE"><img src="https://img.shields.io/github/license/Server-Core-Mananger/craftdock?style=flat-square" alt="license"></a>
-<img src="https://img.shields.io/badge/runtime-Node.js-339933?style=flat-square" alt="nodejs">
-<img src="https://img.shields.io/badge/platform-Windows%20Server%20Core-0078d4?style=flat-square" alt="platform">
-
+  <h1>CraftDock</h1>
+  <p><strong>Minecraft 服务器管理器，专为 Windows Server Core 设计：下载、启动、备份、内网穿透，一个终端界面搞定。</strong></p>
+  <p>
+    <a href="https://github.com/Server-Core-Mananger/craftdock/stargazers"><img src="https://img.shields.io/github/stars/Server-Core-Mananger/craftdock?style=flat-square&color=e3b341" alt="stars"></a>
+    <a href="https://github.com/Server-Core-Mananger/craftdock/blob/main/src/LICENSE"><img src="https://img.shields.io/github/license/Server-Core-Mananger/craftdock?style=flat-square" alt="license"></a>
+    <img src="https://img.shields.io/badge/runtime-Node.js-339933?style=flat-square" alt="nodejs">
+    <img src="https://img.shields.io/badge/platform-Windows%20Server%20Core-0078d4?style=flat-square" alt="platform">
+  </p>
 </div>
 
 ## 是什么
