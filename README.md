@@ -50,6 +50,17 @@ src/
 start-craftdock.bat
 ```
 
+## npm 包
+
+共享层 `craftdock-common` 已发布到 GitHub Packages（作用域 `@server-core-mananger`）：
+
+```bash
+npm config set @server-core-mananger:registry https://npm.pkg.github.com
+npm install @server-core-mananger/craftdock-common
+```
+
+包默认为私有，安装需要带 `read:packages` 的 GitHub Token；如需公开访问，可在组织 Packages 页面把可见性改为 Public。仓库内的 daemon 仍用 `file:../common` 本地链接构建，发布新版本时推 `common-v*` 标签或手动触发 `Publish craftdock-common` 工作流即可。
+
 ## 许可
 
 Apache-2.0，版权归 mmm、OrangeArc655743、OrangeArtc0915。完整文本见 [LICENSE](https://github.com/Server-Core-Mananger/craftdock/blob/main/src/LICENSE)。
