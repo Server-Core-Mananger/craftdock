@@ -2,7 +2,7 @@ import { randomUUID } from "crypto";
 import { EventEmitter } from "events";
 import { t } from "i18next";
 import iconv from "iconv-lite";
-import { configureEntityParams } from "mcsmanager-common";
+import { configureEntityParams } from "craftdock-common";
 import path from "path";
 import { CircularBuffer } from "../../common/string_cache";
 import StorageSubsystem from "../../common/system_storage";

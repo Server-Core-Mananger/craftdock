@@ -3,7 +3,7 @@ import { promises as fsp } from "fs";
 import net from "net";
 import os from "os";
 import path from "path";
-import { systemInfo } from "mcsmanager-common";
+import { systemInfo } from "craftdock-common";
 import { BaseView, type AppLike } from "../base";
 import { c, createFlatList, PAL, padDisplay, truncateDisplay, type UiKey } from "../ui";
 import { formatBytes } from "../format";

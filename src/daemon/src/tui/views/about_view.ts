@@ -17,7 +17,7 @@ const LINKS: ProjectLink[] = [
   {
     name: "MCSManager",
     usage: "守护进程内核与功能参考",
-    url: "https://github.com/MCSManager/MCSManager"
+    url: "https://github.com/Server-Core-Mananger/craftdock"
   },
   {
     name: "MCSManager / PTY",

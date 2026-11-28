@@ -5,7 +5,7 @@ import InstanceSubsystem from "../service/system_instance";
 
 import fs from "fs-extra";
 import i18next from "i18next";
-import { systemInfo, toBoolean, toNumber, toText } from "mcsmanager-common";
+import { systemInfo, toBoolean, toNumber, toText } from "craftdock-common";
 import { LOCAL_PRESET_LANG_PATH } from "../const";
 import { globalConfiguration } from "../entity/config";
 import { $t } from "../i18n";

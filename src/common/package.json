@@ -1,14 +1,14 @@
 {
-  "name": "mcsmanager-common",
+  "name": "craftdock-common",
   "version": "1.2.0",
-  "description": "MCSManager Common layer",
+  "description": "CraftDock common layer",
   "main": "dist/index.js",
-  "homepage": "https://mcsmanager.com/",
+  "homepage": "https://github.com/Server-Core-Mananger/craftdock",
   "author": "mmm, OrangeArc655743, OrangeArtc0915",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "https://github.com/MCSManager/MCSManager"
+    "url": "https://github.com/Server-Core-Mananger/craftdock"
   },
   "scripts": {
     "build": "tsc --project tsconfig.json",

@@ -1,7 +1,7 @@
 import fs from "fs-extra";
 import http from "http";
 import https from "https";
-import { removeTrail } from "mcsmanager-common";
+import { removeTrail } from "craftdock-common";
 import path from "path";
 import { Server, Socket } from "socket.io";
 import { GOLANG_ZIP_PATH, LOCAL_PRESET_LANG_PATH, PTY_PATH } from "./const";
@@ -37,7 +37,7 @@ _  /_/ // /_/ //  __/  / / / / / /_/ /  / / /
 /_____/ \\__,_/ \\___//_/ /_/ /_/\\____//_/ /_/                                 
                                                                              
 
- + Copyright ${new Date().getFullYear()} MCSManager Dev <https://github.com/MCSManager>
+ + Copyright ${new Date().getFullYear()} mmm, OrangeArc655743, OrangeArtc0915
  + Version ${VERSION}
 `);
 

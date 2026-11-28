@@ -6,7 +6,7 @@ import axios from "axios";
  * download URL endpoint, so responses are cached in memory.
  */
 const API_BASE = "https://api.mslmc.cn/v4";
-const USER_AGENT = "CraftDock/1.0 (MCSManager Custom TUI; https://github.com/MCSManager/MCSManager)";
+const USER_AGENT = "CraftDock/1.0 (MCSManager Custom TUI; https://github.com/Server-Core-Mananger/craftdock)";
 const LIST_TTL = 1000 * 60 * 60 * 24;
 const DOWNLOAD_TTL = 1000 * 60 * 60 * 6;
 

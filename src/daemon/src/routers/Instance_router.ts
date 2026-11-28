@@ -7,7 +7,7 @@ import * as protocol from "../service/protocol";
 import { routerApp } from "../service/router";
 import InstanceSubsystem from "../service/system_instance";
 
-import { arrayUnique, toNumber } from "mcsmanager-common";
+import { arrayUnique, toNumber } from "craftdock-common";
 import ProcessInfoCommand from "../entity/commands/process_info";
 import { ProcessConfig } from "../entity/instance/process_config";
 import { TaskCenter } from "../service/async_task_service";

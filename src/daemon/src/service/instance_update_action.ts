@@ -1,6 +1,6 @@
 import { ChildProcessWithoutNullStreams, spawn } from "child_process";
 import iconv from "iconv-lite";
-import { killProcess } from "mcsmanager-common";
+import { killProcess } from "craftdock-common";
 import { commandStringToArray } from "../entity/commands/base/command_parser";
 import Instance from "../entity/instance/instance";
 import { $t } from "../i18n";

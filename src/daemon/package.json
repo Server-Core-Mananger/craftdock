@@ -1,24 +1,24 @@
 {
-  "name": "mcsmanager-daemon",
+  "name": "craftdock-daemon",
   "version": "4.18.3",
-  "description": "Provides remote control capability for MCSManager to manage processes, scheduled tasks, I/O streams, and more",
+  "description": "Provides remote control capability for CraftDock to manage processes, scheduled tasks, I/O streams, and more",
   "scripts": {
     "dev": "nodemon --watch src --ext ts,js --exec \"npm run build && node --enable-source-maps production/app.js\"",
     "build": "webpack --config webpack.config.js",
     "build:tui": "webpack --config tui.webpack.config.js && node scripts/copy-tui-assets.js"
   },
-  "homepage": "https://mcsmanager.com/",
+  "homepage": "https://github.com/Server-Core-Mananger/craftdock",
   "author": "mmm, OrangeArc655743, OrangeArtc0915",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "https://github.com/MCSManager/MCSManager"
+    "url": "https://github.com/Server-Core-Mananger/craftdock"
   },
   "_moduleAliases": {
     "@languages": "../languages"
   },
   "optionalDependencies": {
-    "mcsmanager-common": "file:../common"
+    "craftdock-common": "file:../common"
   },
   "dependencies": {
     "@koa/router": "^10.0.0",
