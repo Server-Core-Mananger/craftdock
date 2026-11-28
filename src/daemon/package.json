@@ -8,7 +8,7 @@
     "build:tui": "webpack --config tui.webpack.config.js && node scripts/copy-tui-assets.js"
   },
   "homepage": "https://mcsmanager.com/",
-  "author": "https://github.com/yumao233",
+  "author": "mmm, OrangeArc655743, OrangeArtc0915",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",

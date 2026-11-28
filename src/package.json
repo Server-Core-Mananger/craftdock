@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "description": "CraftDock - standalone terminal server manager for Windows Server Core",
-  "author": "mmm",
+  "author": "mmm, OrangeArc655743, OrangeArtc0915",
   "scripts": {
     "install:all": "npm run preview-build && npm run install-daemon",
     "install-daemon": "cd daemon && npm install",
