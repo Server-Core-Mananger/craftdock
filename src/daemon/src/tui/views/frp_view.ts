@@ -1,7 +1,7 @@
 import { BaseView, type AppLike } from "../base";
 import fs from "fs-extra";
 import path from "path";
-import { blessed, c, escapeTags, PAL, type UiKey } from "../ui";
+import { blessed, c, displayWidth, escapeTags, PAL, padDisplay, type UiKey } from "../ui";
 import { t } from "../lang";
 import { instanceService } from "../service/instance_service";
 import { frpService, SakuraTunnel } from "../service/frp_service";
@@ -13,11 +13,9 @@ import { opsLog } from "../service/ops_log";
 
 type Provider = "sakura" | "openfrp" | "chmlfrp";
 
-const PROVIDER_LABEL: Record<Provider, string> = {
-  sakura: "Sakura Frp（樱花）",
-  openfrp: "OpenFrp",
-  chmlfrp: "ChmlFrp"
-};
+function providerLabel(provider: Provider): string {
+  return t(`frp.provider.${provider}`);
+}
 
 export class FrpView extends BaseView {
   private panel: any;
@@ -40,12 +38,12 @@ export class FrpView extends BaseView {
   }
 
   get hints(): string {
-    return "p 服务商  t 令牌  f 隧道  c 创建  s 启动  o 停止  x 清除  r 刷新  Esc 返回";
+    return t("frp.hint");
   }
 
   protected build() {
     const name = this.instance?.config.nickname ?? "";
-    this.page(name, "内网穿透", t("inst.title"));
+    this.page(name, t("frp.subtitle"), t("inst.title"));
     this.panel = blessed.box({
       parent: this.root,
       top: 2,
@@ -98,34 +96,44 @@ export class FrpView extends BaseView {
           : c(PAL.dim, t("common.notSet"));
 
     const statusText = running
-      ? c(PAL.green, `● 运行中（${PROVIDER_LABEL[running.provider]}）`)
+      ? c(PAL.green, t("frp.runningWith", { name: providerLabel(running.provider) }))
       : provider === "sakura" && sakuraRunning
-        ? c(PAL.green, "● 运行中（随实例启动）")
-        : c(PAL.dim, "○ 未启动");
+        ? c(PAL.green, t("frp.runningLifecycle"))
+        : c(PAL.dim, t("frp.stopped"));
+
+    // Align the value column per language instead of using literal spaces:
+    // Chinese labels are two cells wide, English ones are much longer.
+    const fieldLabels = ["provider", "token", "tunnel", "status"].map((key) =>
+      t(`frp.field.${key}`)
+    );
+    const labelWidth = Math.max(...fieldLabels.map((label) => displayWidth(label))) + 2;
+    const field = (index: number, value: string) =>
+      `${c(PAL.muted, padDisplay(fieldLabels[index], labelWidth))}${value}`;
 
     const lines = [
-      `${c(PAL.muted, "服务商")}     ${c(PAL.accent, PROVIDER_LABEL[provider])}`,
-      `${c(PAL.muted, "访问令牌")}   ${
+      field(0, c(PAL.accent, providerLabel(provider))),
+      field(
+        1,
         token ? c(PAL.green, token.slice(0, 6) + "********") : c(PAL.dim, t("common.notSet"))
-      }`,
-      `${c(PAL.muted, "隧道")}       ${tunnelText}`,
-      `${c(PAL.muted, "映射状态")}   ${statusText}`,
+      ),
+      field(2, tunnelText),
+      field(3, statusText),
       ""
     ];
     if (provider === "sakura") {
       lines.push(
-        c(PAL.dim, "Sakura Frp 由实例生命周期托管：保存密钥和隧道后随实例启停。"),
-        c(PAL.dim, "frpc 缺失时会自动下载，也可由内置组件直接释放。")
+        c(PAL.dim, t("frp.note.sakuraManaged")),
+        c(PAL.dim, t("frp.note.sakuraBinary"))
       );
     } else {
       lines.push(
-        c(PAL.dim, "映射为手动开关：s 启动、x 停止；frpc 随 CraftDock 退出而停止。"),
-        c(PAL.dim, "访问令牌只在本地保存，不写入实例配置。")
+        c(PAL.dim, t("frp.note.manualToggle")),
+        c(PAL.dim, t("frp.note.localToken"))
       );
     }
     const logs = frpcManager.logs(this.instanceUuid).slice(-5);
     if (logs.length) {
-      lines.push("", c(PAL.muted, "最近输出"));
+      lines.push("", c(PAL.muted, t("frp.recentOutput")));
       for (const line of logs) {
         lines.push(c(PAL.dim, escapeTags(line.slice(0, 160))));
       }
@@ -173,15 +181,15 @@ export class FrpView extends BaseView {
 
   private pickProvider() {
     this.app.ui.select(
-      "选择穿透服务商",
+      t("frp.pickProvider"),
       [
-        { label: "Sakura Frp（樱花，随实例启停）", value: "sakura" as Provider },
-        { label: "OpenFrp（手动开关，支持一键建隧道）", value: "openfrp" as Provider },
-        { label: "ChmlFrp（手动开关，支持一键建隧道）", value: "chmlfrp" as Provider }
+        { label: t("frp.provider.sakuraOption"), value: "sakura" as Provider },
+        { label: t("frp.provider.openfrpOption"), value: "openfrp" as Provider },
+        { label: t("frp.provider.chmlfrpOption"), value: "chmlfrp" as Provider }
       ],
       (provider) => {
         if (frpcManager.isRunning(this.instanceUuid)) {
-          this.app.message("请先停止当前映射再切换服务商", "warn");
+          this.app.message(t("frp.stopBeforeSwitch"), "warn");
           return;
         }
         // Sakura runs through the daemon lifecycle, so drop its credentials when
@@ -192,7 +200,7 @@ export class FrpView extends BaseView {
           } as any);
         }
         frpStore.setProvider(this.instanceUuid, provider as Provider);
-        this.app.message(`已切换服务商：${PROVIDER_LABEL[provider as Provider]}`, "success");
+        this.app.message(t("frp.providerSwitched", { name: providerLabel(provider as Provider) }), "success");
         this.refresh();
       },
       undefined,
@@ -204,8 +212,8 @@ export class FrpView extends BaseView {
     const provider = this.provider();
     const current = this.token(provider);
     this.app.ui.prompt({
-      title: `${PROVIDER_LABEL[provider]} 访问令牌`,
-      label: provider === "sakura" ? "访问密钥（留空清除）" : "访问令牌（留空清除）",
+      title: t("frp.tokenTitle", { name: providerLabel(provider) }),
+      label: provider === "sakura" ? t("frp.secretLabel") : t("frp.tokenLabel"),
       value: "",
       secret: true,
       onSubmit: (value) => {
@@ -243,17 +251,17 @@ export class FrpView extends BaseView {
       await this.pickSakuraTunnel();
       return;
     }
-    const close = this.app.ui.busy("正在拉取隧道列表...");
+    const close = this.app.ui.busy(t("frp.fetching"));
     try {
       if (provider === "openfrp") {
         const proxies = await openFrpService.listProxies(this.token(provider));
         close();
         if (!proxies.length) {
-          this.app.message("账号下没有隧道，可按 c 一键创建", "info");
+          this.app.message(t("frp.noTunnels"), "info");
           return;
         }
         this.app.ui.select(
-          "选择 OpenFrp 隧道",
+          t("frp.pickOpenFrpTunnel"),
           proxies.map((proxy: OpenFrpProxy) => ({
             label: `${escapeTags(proxy.name)} ${c(PAL.dim, `#${proxy.id} ${proxy.type} ${proxy.localPort}→${proxy.remotePort}`)}`,
             value: proxy
@@ -265,11 +273,11 @@ export class FrpView extends BaseView {
       const tunnels = await chmlFrpService.listTunnels(this.token(provider));
       close();
       if (!tunnels.length) {
-        this.app.message("账号下没有隧道，可按 c 一键创建", "info");
+        this.app.message(t("frp.noTunnels"), "info");
         return;
       }
       this.app.ui.select(
-        "选择 ChmlFrp 隧道",
+        t("frp.pickChmlTunnel"),
         tunnels.map((tunnel: ChmlTunnel) => ({
           label: `${escapeTags(tunnel.name)} ${c(PAL.dim, `#${tunnel.id} ${tunnel.node} ${tunnel.type} ${tunnel.localPort}→${tunnel.remotePort}`)}`,
           value: tunnel
@@ -301,7 +309,7 @@ export class FrpView extends BaseView {
             localPort: (tunnel as ChmlTunnel).localPort
           };
     frpStore.setBinding(this.instanceUuid, binding);
-    this.app.message(`已选择隧道：${binding.tunnelName}，按 s 启动映射`, "success");
+    this.app.message(t("frp.tunnelPicked", { name: binding.tunnelName }), "success");
     this.refresh();
   }
 
@@ -357,24 +365,24 @@ export class FrpView extends BaseView {
   private async createTunnel() {
     const provider = this.provider();
     if (provider === "sakura") {
-      this.app.message("Sakura Frp 需在官网面板创建隧道，再按 f 选择", "info");
+      this.app.message(t("frp.createSakuraNote"), "info");
       return;
     }
     if (!this.token(provider)) {
       this.app.message(t("frp.noToken"), "warn");
       return;
     }
-    const close = this.app.ui.busy("正在获取节点列表...");
+    const close = this.app.ui.busy(t("frp.fetchingNodes"));
     try {
       if (provider === "openfrp") {
         const nodes = (await openFrpService.listNodes(this.token(provider))).filter((n) => n.online);
         close();
         if (!nodes.length) {
-          this.app.message("没有可用节点", "warn");
+          this.app.message(t("frp.noNodes"), "warn");
           return;
         }
         this.app.ui.select(
-          "选择 OpenFrp 节点（TCP）",
+          t("frp.pickOpenFrpNode"),
           nodes.map((node: OpenFrpNode) => ({
             label: `${escapeTags(node.name)} ${c(PAL.dim, `${node.minPort}-${node.maxPort} ${node.bandwidth ?? ""}`)}`,
             value: node
@@ -386,13 +394,13 @@ export class FrpView extends BaseView {
       const nodes = await chmlFrpService.listNodes();
       close();
       if (!nodes.length) {
-        this.app.message("没有可用节点", "warn");
+        this.app.message(t("frp.noNodes"), "warn");
         return;
       }
       this.app.ui.select(
-        "选择 ChmlFrp 节点（TCP）",
+        t("frp.pickChmlNode"),
         nodes.map((node: ChmlNode) => ({
-          label: `${escapeTags(node.name)} ${c(PAL.dim, `${node.area} ${node.group === "vip" ? "VIP" : "普通"}`)}`,
+          label: `${escapeTags(node.name)} ${c(PAL.dim, `${node.area} ${node.group === "vip" ? "VIP" : t("frp.nodeNormal")}`)}`,
             value: node
         })),
         (node) => this.askChmlCreate(node)
@@ -425,26 +433,26 @@ export class FrpView extends BaseView {
       Math.floor(node.minPort + Math.random() * Math.max(1, node.maxPort - node.minPort))
     );
     this.app.ui.form({
-      title: `新建 OpenFrp 隧道 · ${node.name}`,
+      title: t("frp.createOpenFrpTitle", { node: node.name }),
       fields: [
-        { key: "name", label: "隧道名称", value: `${this.config?.nickname ?? "tunnel"}-mc` },
-        { key: "local", label: "本地端口", value: this.defaultLocalPort() },
-        { key: "remote", label: "远程端口", value: randomPort }
+        { key: "name", label: t("frp.form.name"), value: `${this.config?.nickname ?? "tunnel"}-mc` },
+        { key: "local", label: t("frp.form.local"), value: this.defaultLocalPort() },
+        { key: "remote", label: t("frp.form.remote"), value: randomPort }
       ],
       onSubmit: (values) => {
         const name = values.name.trim();
         const localPort = Number(values.local.trim());
         const remotePort = Number(values.remote.trim());
-        if (!name) return "隧道名称不能为空";
-        if (!localPort || localPort > 65535) return "本地端口无效";
-        if (!remotePort || remotePort > 65535) return "远程端口无效";
+        if (!name) return t("frp.err.nameRequired");
+        if (!localPort || localPort > 65535) return t("frp.err.localPort");
+        if (!remotePort || remotePort > 65535) return t("frp.err.remotePort");
         void this.submitOpenFrpCreate(node, name, localPort, remotePort);
       }
     });
   }
 
   private async submitOpenFrpCreate(node: OpenFrpNode, name: string, localPort: number, remotePort: number) {
-    const close = this.app.ui.busy("正在创建隧道...");
+    const close = this.app.ui.busy(t("frp.creating"));
     try {
       await openFrpService.createProxy(this.token("openfrp"), {
         nodeId: node.id,
@@ -457,7 +465,7 @@ export class FrpView extends BaseView {
       close();
       const created = proxies.find((proxy) => proxy.name === name);
       if (created) this.bindTunnel(created);
-      else this.app.message("隧道已创建，请按 f 选择", "success");
+      else this.app.message(t("frp.created"), "success");
       opsLog.add("frp create", `openfrp ${name}`, "success");
     } catch (error: any) {
       close();
@@ -467,26 +475,26 @@ export class FrpView extends BaseView {
 
   private askChmlCreate(node: ChmlNode) {
     this.app.ui.form({
-      title: `新建 ChmlFrp 隧道 · ${node.name}`,
+      title: t("frp.createChmlTitle", { node: node.name }),
       fields: [
-        { key: "name", label: "隧道名称", value: `${this.config?.nickname ?? "tunnel"}-mc` },
-        { key: "local", label: "本地端口", value: this.defaultLocalPort() },
-        { key: "remote", label: "远程端口", value: String(10000 + Math.floor(Math.random() * 40000)) }
+        { key: "name", label: t("frp.form.name"), value: `${this.config?.nickname ?? "tunnel"}-mc` },
+        { key: "local", label: t("frp.form.local"), value: this.defaultLocalPort() },
+        { key: "remote", label: t("frp.form.remote"), value: String(10000 + Math.floor(Math.random() * 40000)) }
       ],
       onSubmit: (values) => {
         const name = values.name.trim();
         const localPort = Number(values.local.trim());
         const remotePort = Number(values.remote.trim());
-        if (!name) return "隧道名称不能为空";
-        if (!localPort || localPort > 65535) return "本地端口无效";
-        if (!remotePort || remotePort > 65535) return "远程端口无效";
+        if (!name) return t("frp.err.nameRequired");
+        if (!localPort || localPort > 65535) return t("frp.err.localPort");
+        if (!remotePort || remotePort > 65535) return t("frp.err.remotePort");
         void this.submitChmlCreate(node, name, localPort, remotePort);
       }
     });
   }
 
   private async submitChmlCreate(node: ChmlNode, name: string, localPort: number, remotePort: number) {
-    const close = this.app.ui.busy("正在创建隧道...");
+    const close = this.app.ui.busy(t("frp.creating"));
     try {
       await chmlFrpService.createTunnel(this.token("chmlfrp"), {
         name,
@@ -502,7 +510,7 @@ export class FrpView extends BaseView {
       close();
       const created = tunnels.find((tunnel) => tunnel.name === name);
       if (created) this.bindTunnel(created);
-      else this.app.message("隧道已创建，请按 f 选择", "success");
+      else this.app.message(t("frp.created"), "success");
       opsLog.add("frp create", `chmlfrp ${name}`, "success");
     } catch (error: any) {
       close();
@@ -516,18 +524,18 @@ export class FrpView extends BaseView {
     const provider = this.provider();
     const binding = this.binding();
     if (provider === "sakura") {
-      this.app.message("Sakura Frp 随实例启停，无需手动启动", "info");
+      this.app.message(t("frp.sakuraManualStart"), "info");
       return;
     }
     if (!binding?.tunnelId) {
-      this.app.message("请先按 f 选择隧道，或按 c 一键创建", "warn");
+      this.app.message(t("frp.needTunnel"), "warn");
       return;
     }
-    const close = this.app.ui.busy("正在启动映射...");
+    const close = this.app.ui.busy(t("frp.starting"));
     try {
       await frpcManager.start(this.instanceUuid, binding, this.token(provider));
       close();
-      this.app.message(`映射已启动：${binding.tunnelName}`, "success");
+      this.app.message(t("frp.started", { name: binding.tunnelName }), "success");
       opsLog.add("frp start", `${provider} ${binding.tunnelName}`, "success");
     } catch (error: any) {
       close();
@@ -538,20 +546,20 @@ export class FrpView extends BaseView {
 
   private stopMapping() {
     if (this.provider() === "sakura") {
-      this.app.message("Sakura Frp 随实例停止，无需手动关闭", "info");
+      this.app.message(t("frp.sakuraManualStop"), "info");
       return;
     }
     if (!frpcManager.stop(this.instanceUuid)) {
-      this.app.message("当前没有运行中的映射", "info");
+      this.app.message(t("frp.noRunning"), "info");
       return;
     }
     opsLog.add("frp stop", this.instanceUuid, "success");
-    this.app.message("映射已停止", "success");
+    this.app.message(t("frp.stoppedMsg"), "success");
     this.refresh();
   }
 
   private clear() {
-    this.app.ui.confirm("清除穿透配置", "会停止映射并清空当前服务商的隧道绑定，确定？", () => {
+    this.app.ui.confirm(t("frp.clearTitle"), t("frp.clearConfirm"), () => {
       frpcManager.stop(this.instanceUuid);
       const provider = this.provider();
       if (provider === "sakura") {

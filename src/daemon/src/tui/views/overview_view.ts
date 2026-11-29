@@ -39,7 +39,7 @@ export class OverviewView extends BaseView {
   }
 
   get hints(): string {
-    return "e 导出 CSV   s/t/r/k 启停重启强杀   c 清除告警   Esc 返回";
+    return t("over.hint");
   }
 
   protected build() {
@@ -109,13 +109,15 @@ export class OverviewView extends BaseView {
 
     const lines: string[] = [];
     lines.push(
-      `${c(PAL.dim, "实例")} ${c(PAL.bright, escapeTags(config.nickname))}   ` +
+      `${c(PAL.dim, t("common.instance"))} ${c(PAL.bright, escapeTags(config.nickname))}   ` +
         `${c(color, `● ${statusText(status)}`)}   ${c(
         PAL.muted,
-        `${typeLabel(config.type)} · 端口 ${config.basePort || "-"} · PID ${instance.process?.pid ?? "-"}`
+        `${typeLabel(config.type)} · ${t("common.port")} ${config.basePort || "-"} · PID ${
+          instance.process?.pid ?? "-"
+        }`
       )}`
     );
-    lines.push(`${c(PAL.dim, "运行时长")} ${c(PAL.text, uptime)}`);
+    lines.push(`${c(PAL.dim, t("detail.uptime"))} ${c(PAL.text, uptime)}`);
     lines.push("");
 
     const cpuNow = stats ? Math.round(stats.cpu) : 0;
@@ -128,52 +130,59 @@ export class OverviewView extends BaseView {
 
     lines.push(
       `${c(PAL.dim, "CPU")}  ${c(PAL.yellow, `${cpuNow}%`)}` +
-        `${c(PAL.dim, `   峰值 ${cpuPeak}%   平均 ${cpuAvg}%`)}` +
+        `${c(PAL.dim, `   ${t("over.cpuStats", { peak: cpuPeak, avg: cpuAvg })}`)}` +
         `${c(PAL.dim, `   ${gauge(Math.min(1, cpuNow / 100), 12, PAL.yellow)}`)}`
     );
     lines.push("  " + c(PAL.yellow, sparkline(history.cpu, chartWidth, Math.max(100, cpuPeak))));
     lines.push(
-      `${c(PAL.dim, "内存")} ${c(PAL.cyan, formatBytes(memNow))}` +
-        `${c(PAL.dim, `   峰值 ${formatBytes(memPeak)}`)}`
+      `${c(PAL.dim, t("common.mem"))} ${c(PAL.cyan, formatBytes(memNow))}` +
+        `${c(PAL.dim, `   ${t("over.memPeak", { peak: formatBytes(memPeak) })}`)}`
     );
     lines.push("  " + c(PAL.cyan, sparkline(history.memory, chartWidth, Math.max(1, memPeak))));
-    lines.push(c(PAL.dim, `最近 ${history.cpu.length} 次采样 · 每 2 秒一次`));
+    lines.push(c(PAL.dim, t("over.samples", { n: history.cpu.length })));
     lines.push("");
 
     if (this.disk) {
       const used = Math.max(0, this.disk.total - this.disk.free);
       const ratio = this.disk.total > 0 ? used / this.disk.total : 0;
       lines.push(
-        `${c(PAL.dim, "磁盘")} ${c(PAL.text, `已用 ${formatBytes(used)} / ${formatBytes(this.disk.total)}`)}` +
+        `${c(PAL.dim, t("over.disk"))} ${c(
+          PAL.text,
+          t("over.diskUsed", { used: formatBytes(used), total: formatBytes(this.disk.total) })
+        )}` +
           `   ${gauge(ratio, 12, ratio > 0.9 ? PAL.red : PAL.green)} ${c(PAL.muted, `${Math.round(ratio * 100)}%`)}`
       );
     } else {
-      lines.push(`${c(PAL.dim, "磁盘")} ${c(PAL.muted, "读取中或不可用")}`);
+      lines.push(`${c(PAL.dim, t("over.disk"))} ${c(PAL.muted, t("over.diskPending"))}`);
     }
 
     const event = config.eventTask;
     lines.push(
-      `${c(PAL.dim, "自动重启")} ${c(
+      `${c(PAL.dim, t("over.autoRestart"))} ${c(
         event?.autoRestart ? PAL.green : PAL.muted,
-        event?.autoRestart ? "已开启" : "已关闭"
-      )}   ${c(PAL.dim, `已触发 ${instance.autoRestartCount} 次 · 上限 ${
-        event?.autoRestartMaxTimes === -1 ? "不限" : event?.autoRestartMaxTimes ?? 0
-      }`)}`
+        event?.autoRestart ? t("over.autoRestartOn") : t("over.autoRestartOff")
+      )}   ${c(
+        PAL.dim,
+        t("over.restarts", {
+          n: instance.autoRestartCount,
+          max: event?.autoRestartMaxTimes === -1 ? t("over.unlimited") : event?.autoRestartMaxTimes ?? 0
+        })
+      )}`
     );
 
     if (alert) {
       lines.push(
-        `${c(PAL.red, "⚠ 最近异常")} ${c(PAL.dim, new Date(alert.time).toLocaleTimeString())} ` +
+        `${c(PAL.red, `⚠ ${t("over.lastAlert")}`)} ${c(PAL.dim, new Date(alert.time).toLocaleTimeString())} ` +
           c(PAL.muted, truncateDisplay(escapeTags(alert.line), Math.max(20, width - 24))) +
           c(PAL.dim, `  ×${alert.count}`)
       );
     }
     lines.push("");
 
-    lines.push(c(PAL.dim, "最近输出"));
+    lines.push(c(PAL.dim, t("over.recentOutput")));
     const output = instanceService.getLogLines(this.instanceUuid).slice(-10);
     if (!output.length) {
-      lines.push(c(PAL.dim, "  （暂无输出）"));
+      lines.push(c(PAL.dim, t("over.noOutput")));
     } else {
       for (const line of output) {
         const plainText = plain(paintLogLine(line));
@@ -209,7 +218,7 @@ export class OverviewView extends BaseView {
     if (!instance) return;
     const history = instanceService.getHistory(this.instanceUuid);
     if (!history.cpu.length) {
-      this.app.message("还没有采样数据，请让实例运行一会儿", "warn");
+      this.app.message(t("over.exportEmpty"), "warn");
       return;
     }
     try {
@@ -226,9 +235,9 @@ export class OverviewView extends BaseView {
         rows.push(`${index + 1},${cpu.toFixed(2)},${history.memory[index] ?? 0}`);
       });
       fs.writeFileSync(target, rows.join("\n"), "utf-8");
-      this.app.message(`已导出 ${history.cpu.length} 条采样：${target}`, "success");
+      this.app.message(t("over.exported", { n: history.cpu.length, path: target }), "success");
     } catch (error: any) {
-      this.app.message(`导出失败：${error?.message ?? error}`, "error");
+      this.app.message(t("over.exportFailed", { err: error?.message ?? error }), "error");
     }
   }
 
@@ -255,7 +264,7 @@ export class OverviewView extends BaseView {
         return;
       case "c":
         instanceService.clearAlert(this.instanceUuid);
-        this.app.message("已清除告警", "success");
+        this.app.message(t("over.alertCleared"), "success");
         this.refresh();
         return;
     }

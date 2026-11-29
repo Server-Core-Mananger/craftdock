@@ -6,6 +6,7 @@
  * comment state stays in the caller (one boolean per line).
  */
 import { PAL } from "./theme";
+import { t } from "./lang";
 
 /** Semantic syntax colors, resolved lazily so theme switches apply at once. */
 export type SynKey =
@@ -92,12 +93,12 @@ const LANGS: Record<LangId, LangSpec> = {
   java: { id: "java", label: "Java", block: ["/*", "*/"], lineComments: ["//"] },
   json: { id: "json", label: "JSON" },
   yaml: { id: "yaml", label: "YAML" },
-  props: { id: "props", label: "配置" },
+  props: { id: "props", label: "syntax.props" },
   shell: { id: "shell", label: "Shell" },
-  batch: { id: "batch", label: "批处理" },
+  batch: { id: "batch", label: "syntax.batch" },
   html: { id: "html", label: "HTML/XML", block: ["<!--", "-->"] },
   markdown: { id: "markdown", label: "Markdown", block: ["```", "```"] },
-  text: { id: "text", label: "纯文本" }
+  text: { id: "text", label: "syntax.text" }
 };
 
 const EXT_LANG: Record<string, LangId> = {

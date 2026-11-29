@@ -1,4 +1,5 @@
 import fs from "fs-extra";
+import { promises as fsp } from "fs";
 import path from "path";
 import pidusage from "pidusage";
 import Instance from "../../entity/instance/instance";
@@ -73,6 +74,13 @@ export class InstanceService {
   private installTasks = new Map<string, { task: any; startedAt: number }>();
   private partialLine = new Map<string, string>();
   private pendingLog = new Map<string, string>();
+  /** Set once the persisted log has been read (or found missing). */
+  private logFileLoaded = new Set<string>();
+  /** Bytes written to each instance log file, kept in memory to avoid statSync. */
+  private logBytes = new Map<string, number>();
+  /** Per-instance write chain so appended chunks keep their order. */
+  private logQueue = new Map<string, Promise<void>>();
+  private logDirReady?: Promise<void>;
   private stats = new Map<string, InstanceStats>();
   private history = new Map<string, StatsHistory>();
   private commandHistory = new Map<string, string[]>();
@@ -144,8 +152,8 @@ export class InstanceService {
     if (instance.lock) throw new Error(t("inst.locked"));
     if (action === "start") {
       this.ensureStartCommand(instance);
-      this.ensureJavaForStart(instance);
-      this.syncBasePort(instance);
+      await this.ensureJavaForStart(instance);
+      await this.syncBasePort(instance);
       instance.autoRestartCount = 0;
       this.clearAlert(instance.instanceUuid);
       this.onlinePlayers.delete(instance.instanceUuid);
@@ -181,13 +189,13 @@ export class InstanceService {
         instance
           .execPreset("command", instance.config.stopCommand?.trim() || "stop")
           .catch(() => undefined);
-        this.onNotice?.("停止命令未生效，已自动重试一次", "warn");
+        this.onNotice?.(t("svc.stopRetry"), "warn");
       }
     }, 5000);
 
     const warn = setTimeout(() => {
       if (instance.status() === Instance.STATUS_STOPPING) {
-        this.onNotice?.("实例仍在停止中：可在实例菜单按 k 强制结束", "warn");
+        this.onNotice?.(t("svc.stillStopping"), "warn");
       }
       this.stopTimers.delete(uuid);
     }, 25000);
@@ -196,11 +204,10 @@ export class InstanceService {
   }
 
   /** Keep the displayed port in sync with the real server.properties port. */
-  private syncBasePort(instance: Instance) {
+  private async syncBasePort(instance: Instance) {
     try {
       const file = path.join(instance.absoluteCwdPath(), "server.properties");
-      if (!fs.existsSync(file)) return;
-      const text = fs.readFileSync(file, "utf-8");
+      const text = await fsp.readFile(file, "utf-8");
       const match = /^\s*server-port\s*=\s*(\d+)/m.exec(text);
       if (!match) return;
       const port = Number(match[1]);
@@ -228,7 +235,7 @@ export class InstanceService {
 
   private ensureStartCommand(instance: Instance) {
     if (!instance.config.startCommand?.trim()) {
-      throw new Error("启动命令为空：请到实例菜单 → 配置 填写启动命令后再启动");
+      throw new Error(t("svc.noStartCommand"));
     }
   }
 
@@ -237,7 +244,7 @@ export class InstanceService {
    * instance. New instances have none, so pick the best detected runtime (and
    * scan the system once) instead of failing with "Java not found".
    */
-  private ensureJavaForStart(instance: Instance) {
+  private async ensureJavaForStart(instance: Instance) {
     const command = instance.config.startCommand ?? "";
     if (!command.includes("{mcsm_java}")) return;
     const current = instance.config.java?.id;
@@ -245,7 +252,8 @@ export class InstanceService {
 
     if (!javaService.list().length) {
       try {
-        javaService.scanSystem();
+        // Spawns `where java` / `java -version`; must stay off the UI thread.
+        await javaService.scanSystem();
       } catch (error) {
         // ignore scan errors, handled below
       }
@@ -255,7 +263,7 @@ export class InstanceService {
       .slice()
       .sort((a, b) => (Number(b.version) || 0) - (Number(a.version) || 0))[0];
     if (!pick) {
-      throw new Error("未找到 Java 运行时：请先在「Java」页扫描系统或下载运行时，再启动服务器");
+      throw new Error(t("svc.noJava"));
     }
     instance.parameters({ java: { id: pick.id } }, true);
     logger.info(`[TUI] Auto-selected Java ${pick.id} for ${instance.config.nickname}`);
@@ -287,12 +295,12 @@ export class InstanceService {
       .filter((runtime) => (Number(runtime.version) || 0) >= required)
       .sort((a, b) => (Number(a.version) || 0) - (Number(b.version) || 0))[0];
     if (!pick) {
-      this.onNotice?.(`服务端需要 Java ${required}+，请到「Java」页下载并绑定后再启动`, "warn");
+      this.onNotice?.(t("svc.javaRequired", { v: required }), "warn");
       return;
     }
     instance.parameters({ java: { id: pick.id } }, true);
     this.onNotice?.(
-      `服务端需要 Java ${required}+，已自动切换为 Java ${pick.version}（${pick.id}），请重新启动实例`,
+      t("svc.javaSwitched", { v: required, version: pick.version ?? "", id: pick.id }),
       "warn"
     );
     logger.info(`[TUI] Java requirement ${required} for ${instanceUuid}: bound ${pick.id}`);
@@ -562,8 +570,23 @@ export class InstanceService {
     this.commandHistory.delete(instanceUuid);
     this.partialLine.delete(instanceUuid);
     this.pendingLog.delete(instanceUuid);
+    this.logFileLoaded.delete(instanceUuid);
+    this.logBytes.delete(instanceUuid);
+    this.logQueue.delete(instanceUuid);
     this.alerts.delete(instanceUuid);
     this.onlinePlayers.delete(instanceUuid);
+    // Drop every per-instance entry so a deleted instance cannot leave timers
+    // firing or state behind in a long-running session.
+    this.alertNotifiedAt.delete(instanceUuid);
+    this.javaHintAt.delete(instanceUuid);
+    this.installWatchers.delete(instanceUuid);
+    this.installTasks.delete(instanceUuid);
+    this.alertHistory = this.alertHistory.filter((record) => record.instanceUuid !== instanceUuid);
+    const stopTimers = this.stopTimers.get(instanceUuid);
+    if (stopTimers) {
+      stopTimers.forEach((timer) => clearTimeout(timer));
+      this.stopTimers.delete(instanceUuid);
+    }
     logger.info(`[TUI] Instance removed: ${instanceUuid} (deleteFiles=${deleteFiles})`);
     opsLog.add("delete", `${instance.config.nickname} (deleteFiles=${deleteFiles})`, "success");
   }
@@ -664,7 +687,7 @@ export class InstanceService {
     if (Date.now() - last < 60_000) return;
     this.alertNotifiedAt.set(instanceUuid, Date.now());
     const name = this.get(instanceUuid)?.config.nickname ?? instanceUuid;
-    this.onNotice?.(`${name} 输出异常：${entry.line.slice(0, 60)}`, "warn");
+    this.onNotice?.(t("svc.outputAlert", { instance: name, line: entry.line.slice(0, 60) }), "warn");
   }
 
   addCommand(instanceUuid: string, command: string) {
@@ -717,6 +740,10 @@ export class InstanceService {
   getLogLines(instanceUuid: string): string[] {
     const lines = this.memoryLog.get(instanceUuid);
     if (lines && lines.length) return lines;
+    // Load the persisted log at most once per instance: this is called from the
+    // 1s UI tick, so a missing file must not be probed over and over.
+    if (this.logFileLoaded.has(instanceUuid)) return [];
+    this.logFileLoaded.add(instanceUuid);
     // Fall back to the persisted log file so a restarted TUI still shows history.
     const file = this.logPath(instanceUuid);
     try {
@@ -738,6 +765,7 @@ export class InstanceService {
 
   clearLog(instanceUuid: string) {
     this.memoryLog.set(instanceUuid, []);
+    this.logFileLoaded.add(instanceUuid);
   }
 
   private appendOutput(instanceUuid: string, text: string) {
@@ -820,17 +848,34 @@ export class InstanceService {
   }
 
   private flushLogs() {
-    const maxSize = 1024 * 512;
+    if (!this.pendingLog.size) return;
+    if (!this.logDirReady) this.logDirReady = fs.ensureDir(LOG_DIR()).then(() => undefined);
     this.pendingLog.forEach((text, instanceUuid) => {
       if (!text) return;
       this.pendingLog.set(instanceUuid, "");
       const file = this.logPath(instanceUuid);
-      try {
-        if (!fs.existsSync(LOG_DIR())) fs.mkdirsSync(LOG_DIR());
-        if (fs.existsSync(file) && fs.statSync(file).size > maxSize) fs.removeSync(file);
-        fs.appendFile(file, text, { encoding: "utf-8" }, () => {});
-      } catch (error) {}
+      // Fully asynchronous: this runs every 500ms on the UI thread.
+      const previous = this.logQueue.get(instanceUuid) ?? Promise.resolve();
+      const next = previous
+        .then(() => this.writeLogChunk(instanceUuid, file, text))
+        .catch(() => undefined);
+      this.logQueue.set(instanceUuid, next);
     });
+  }
+
+  private async writeLogChunk(instanceUuid: string, file: string, text: string) {
+    const maxSize = 1024 * 512;
+    await this.logDirReady;
+    let size = this.logBytes.get(instanceUuid);
+    if (size === undefined) {
+      size = await fsp.stat(file).then((stat) => stat.size).catch(() => 0);
+    }
+    if (size > maxSize) {
+      await fs.remove(file).catch(() => undefined);
+      size = 0;
+    }
+    await fs.appendFile(file, text, { encoding: "utf-8" });
+    this.logBytes.set(instanceUuid, size + Buffer.byteLength(text, "utf-8"));
   }
 
   private async collectStats() {

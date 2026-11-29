@@ -1,11 +1,11 @@
 import fs from "fs-extra";
-import { promises as fsp } from "fs";
+import { constants as fsConstants, promises as fsp } from "fs";
 import net from "net";
 import os from "os";
 import path from "path";
 import { systemInfo } from "@server-core-mananger/craftdock-common";
 import { BaseView, type AppLike } from "../base";
-import { c, createFlatList, PAL, padDisplay, truncateDisplay, type UiKey } from "../ui";
+import { c, createFlatList, displayWidth, PAL, padDisplay, truncateDisplay, type UiKey } from "../ui";
 import { formatBytes } from "../format";
 import { t } from "../lang";
 import InstanceSubsystem from "../../service/system_instance";
@@ -43,11 +43,10 @@ function portInUse(port: number): Promise<boolean> {
 }
 
 /** Read `server-port` from an instance's server.properties (best effort). */
-function instancePort(cwd: string): number | undefined {
+async function instancePort(cwd: string): Promise<number | undefined> {
   try {
-    const file = path.join(cwd, "server.properties");
-    if (!fs.existsSync(file)) return undefined;
-    const match = /^\s*server-port\s*=\s*(\d+)/m.exec(fs.readFileSync(file, "utf-8"));
+    const text = await fsp.readFile(path.join(cwd, "server.properties"), "utf-8");
+    const match = /^\s*server-port\s*=\s*(\d+)/m.exec(text);
     return match ? Number(match[1]) : undefined;
   } catch (error) {
     return undefined;
@@ -73,7 +72,7 @@ export class DiagnosticsView extends BaseView {
   }
 
   get hints(): string {
-    return "r 重新检测   c 磁盘清理   Enter 重新检测   Esc 返回";
+    return t("diag.hint");
   }
 
   protected build() {
@@ -102,73 +101,84 @@ export class DiagnosticsView extends BaseView {
   }
 
   /** Recursive size helper (depth-limited, ignores unreadable paths). */
-  private dirBytes(target: string, depth = 0): number {
+  private async dirBytes(target: string, depth = 0): Promise<number> {
     if (depth > 12) return 0;
-    let total = 0;
+    let entries: any[] = [];
     try {
-      for (const entry of fs.readdirSync(target, { withFileTypes: true })) {
-        const child = path.join(target, entry.name);
-        if (entry.isDirectory()) total += this.dirBytes(child, depth + 1);
-        else {
-          try {
-            total += fs.statSync(child).size;
-          } catch (error) {}
-        }
+      entries = await fsp.readdir(target, { withFileTypes: true });
+    } catch (error) {
+      return 0;
+    }
+    let total = 0;
+    for (const entry of entries) {
+      const child = path.join(target, entry.name);
+      if (entry.isDirectory()) total += await this.dirBytes(child, depth + 1);
+      else {
+        try {
+          total += (await fsp.stat(child)).size;
+        } catch (error) {}
       }
-    } catch (error) {}
+    }
     return total;
   }
 
   /** Disk cleanup: instance logs, crash reports and old backups. */
   private cleanup() {
     const options = [
-      { label: "实例日志（logs/*.log，保留最新状态无影响）", value: "logs" },
-      { label: "实例目录 logs/ 与 crash-reports/", value: "instance" },
-      { label: "旧备份（每个实例只保留最近 3 份）", value: "backups" },
-      { label: "以上全部清理", value: "all" }
+      { label: t("diag.cleanup.logs"), value: "logs" },
+      { label: t("diag.cleanup.instance"), value: "instance" },
+      { label: t("diag.cleanup.backups"), value: "backups" },
+      { label: t("diag.cleanup.all"), value: "all" }
     ];
-    this.app.ui.select("磁盘清理", options, (value) => {
-      const run = (target: "logs" | "instance" | "backups") => this.runCleanup(target);
-      if (value === "all") {
-        let freed = 0;
-        for (const target of ["logs", "instance", "backups"] as const) freed += this.runCleanup(target, true);
-        this.app.message(`清理完成，共释放 ${formatBytes(freed)}`, "success");
-        opsLog.add("cleanup", `all ${freed} bytes`, "success");
-        return;
-      }
-      const freed = run(value as any);
-      this.app.message(`清理完成，释放 ${formatBytes(freed)}`, "success");
-      opsLog.add("cleanup", `${value} ${freed} bytes`, "success");
+    this.app.ui.select(t("diag.cleanup.title"), options, (value) => {
+      void (async () => {
+        if (value === "all") {
+          let freed = 0;
+          for (const target of ["logs", "instance", "backups"] as const) {
+            freed += await this.runCleanup(target, true);
+          }
+          this.app.message(t("diag.cleanup.doneAll", { size: formatBytes(freed) }), "success");
+          opsLog.add("cleanup", `all ${freed} bytes`, "success");
+          return;
+        }
+        const freed = await this.runCleanup(value as any);
+        this.app.message(t("diag.cleanup.done", { size: formatBytes(freed) }), "success");
+        opsLog.add("cleanup", `${value} ${freed} bytes`, "success");
+      })();
     });
   }
 
-  private runCleanup(target: "logs" | "instance" | "backups", silent = false): number {
+  private async runCleanup(target: "logs" | "instance" | "backups", silent = false): Promise<number> {
     let freed = 0;
-    const removePath = (file: string) => {
+    const removePath = async (file: string) => {
       try {
-        freed += this.dirBytes(file);
-        fs.removeSync(file);
+        freed += await this.dirBytes(file);
+        await fs.remove(file);
       } catch (error) {}
     };
     try {
       if (target === "logs") {
         const dir = InstanceSubsystem.LOG_DIR;
-        if (fs.existsSync(dir)) {
-          for (const name of fs.readdirSync(dir)) {
-            if (/\.log$/i.test(name)) removePath(path.join(dir, name));
-          }
+        let names: string[] = [];
+        try {
+          names = await fsp.readdir(dir);
+        } catch (error) {
+          names = [];
+        }
+        for (const name of names) {
+          if (/\.log$/i.test(name)) await removePath(path.join(dir, name));
         }
       }
       if (target === "instance") {
         for (const instance of InstanceSubsystem.getInstances()) {
           const cwd = instance.absoluteCwdPath();
-          removePath(path.join(cwd, "logs"));
-          removePath(path.join(cwd, "crash-reports"));
+          await removePath(path.join(cwd, "logs"));
+          await removePath(path.join(cwd, "crash-reports"));
         }
       }
       if (target === "backups") {
         for (const instance of InstanceSubsystem.getInstances()) {
-          const backups = backupService.list(instance.instanceUuid);
+          const backups = await backupService.list(instance.instanceUuid);
           for (const backup of backups.slice(3)) {
             freed += backup.size;
             try {
@@ -178,7 +188,7 @@ export class DiagnosticsView extends BaseView {
         }
       }
     } catch (error: any) {
-      if (!silent) this.app.message(`清理出错：${error?.message ?? error}`, "warn");
+      if (!silent) this.app.message(t("diag.cleanup.failed", { err: error?.message ?? error }), "warn");
     }
     return freed;
   }
@@ -197,6 +207,13 @@ export class DiagnosticsView extends BaseView {
       this.rows = await this.collect();
       if (this.isDisposed || !this.list) return;
       const width = this.contentWidth();
+      // Names are localised ("Instance: <name>") so the column follows the
+      // widest entry of the active language and is clipped to stay aligned.
+      const nameWidth = Math.max(
+        12,
+        Math.min(26, ...this.rows.map((row) => displayWidth(row.name)))
+      );
+      const valueWidth = Math.max(10, width - nameWidth - 8);
       this.list.setItems(
         this.rows.map((row) => {
           const icon =
@@ -205,8 +222,7 @@ export class DiagnosticsView extends BaseView {
               : row.level === "warn"
               ? c(PAL.yellow, "!")
               : c(PAL.red, "✗");
-          const name = padDisplay(row.name, Math.max(12, Math.min(22, Math.floor(width * 0.22))));
-          const valueWidth = Math.max(10, width - name.length - 8);
+          const name = padDisplay(truncateDisplay(row.name, nameWidth), nameWidth);
           return `${icon} ${c(PAL.text, name)} ${c(PAL.muted, truncateDisplay(row.value, valueWidth))}`;
         })
       );
@@ -222,7 +238,7 @@ export class DiagnosticsView extends BaseView {
 
     rows.push({
       level: "ok",
-      name: "运行平台",
+      name: t("diag.row.platform"),
       value: `${os.platform()} ${os.arch()} · Node ${process.version}`
     });
 
@@ -230,54 +246,60 @@ export class DiagnosticsView extends BaseView {
     const rowsCount = Number(this.app.ui.screen.height) || 0;
     rows.push({
       level: columns >= 80 && rowsCount >= 20 ? "ok" : "warn",
-      name: "终端尺寸",
-      value: `${columns} x ${rowsCount}${columns >= 80 && rowsCount >= 20 ? "" : "（偏小，建议至少 80x24）"}`
+      name: t("diag.row.terminal"),
+      value: `${columns} x ${rowsCount}${columns >= 80 && rowsCount >= 20 ? "" : t("diag.row.terminalSmall")}`
     });
 
-    const ptyOk = fs.existsSync(PTY_PATH) && fs.statSync(PTY_PATH).size > 1024 * 1024;
+    const ptyOk = await fsp
+      .stat(PTY_PATH)
+      .then((stat) => stat.size > 1024 * 1024)
+      .catch(() => false);
     rows.push({
       level: ptyOk ? "ok" : "bad",
-      name: "PTY 终端",
-      value: ptyOk ? `已就绪 · ${path.basename(PTY_PATH)}` : "缺失，实例将退化为普通管道模式"
+      name: t("diag.row.pty"),
+      value: ptyOk ? t("diag.ptyReady", { file: path.basename(PTY_PATH) }) : t("diag.ptyMissing")
     });
 
     const sevenZip = sevenZipBinaryPath();
     rows.push({
       level: sevenZip ? "ok" : "warn",
       name: "7-Zip",
-      value: sevenZip ? `已就绪 · ${path.basename(sevenZip)}` : "缺失，仅支持 zip 格式"
+      value: sevenZip ? t("diag.zipReady", { file: path.basename(sevenZip) }) : t("diag.zipMissing")
     });
 
     const javas = javaService.list();
     rows.push({
       level: javas.length ? "ok" : "warn",
-      name: "Java 运行时",
+      name: t("diag.row.java"),
       value: javas.length
-        ? `${javas.length} 个 · ${truncateDisplay(`${javas[0].id} ${javas[0].version ?? ""}`.trim(), 40)}`
-        : "未检测到，创建实例前请先在「Java」页安装"
+        ? t("diag.javaFound", {
+            n: javas.length,
+            name: truncateDisplay(`${javas[0].id} ${javas[0].version ?? ""}`.trim(), 40)
+          })
+        : t("diag.javaMissing")
     });
 
     const instances = InstanceSubsystem.getInstances();
     const running = instances.filter((instance) => instance.status() === 3).length;
     rows.push({
       level: "ok",
-      name: "实例",
-      value: `${instances.length} 个 · 运行中 ${running}`
+      name: t("diag.row.instances"),
+      value: t("diag.instancesValue", { n: instances.length, running })
     });
 
     const dataDir = InstanceSubsystem.getInstanceDataDir();
     let writable = false;
     try {
-      fs.mkdirsSync(dataDir);
-      fs.accessSync(dataDir, fs.constants.W_OK);
+      await fs.ensureDir(dataDir);
+      await fsp.access(dataDir, fsConstants.W_OK);
       writable = true;
     } catch (error) {
       writable = false;
     }
     rows.push({
       level: writable ? "ok" : "bad",
-      name: "数据目录",
-      value: `${dataDir}${writable ? "" : "（不可写）"}`
+      name: t("diag.row.dataDir"),
+      value: `${dataDir}${writable ? "" : t("diag.notWritable")}`
     });
 
     try {
@@ -287,38 +309,53 @@ export class DiagnosticsView extends BaseView {
       const ratio = total > 0 ? free / total : 0;
       rows.push({
         level: ratio < 0.05 ? "bad" : ratio < 0.15 ? "warn" : "ok",
-        name: "磁盘剩余",
-        value: `${formatBytes(free)} / ${formatBytes(total)}（${Math.round(ratio * 100)}% 可用）`
+        name: t("diag.row.disk"),
+        value: t("diag.diskValue", {
+          free: formatBytes(free),
+          total: formatBytes(total),
+          percent: Math.round(ratio * 100)
+        })
       });
     } catch (error) {
-      rows.push({ level: "warn", name: "磁盘剩余", value: "无法读取磁盘信息" });
+      rows.push({ level: "warn", name: t("diag.row.disk"), value: t("diag.diskUnknown") });
     }
 
     const memUsed = Math.max(0, info.totalmem - info.freemem);
     const memRatio = info.totalmem > 0 ? memUsed / info.totalmem : 0;
     rows.push({
       level: memRatio > 0.95 ? "bad" : memRatio > 0.85 ? "warn" : "ok",
-      name: "内存占用",
-      value: `${formatBytes(memUsed)} / ${formatBytes(info.totalmem)}（CPU ${Math.round(info.cpuUsage * 100)}%）`
+      name: t("diag.row.mem"),
+      value: t("diag.memValue", {
+        used: formatBytes(memUsed),
+        total: formatBytes(info.totalmem),
+        cpu: Math.round(info.cpuUsage * 100)
+      })
     });
 
     for (const instance of instances.slice(0, 8)) {
       const name = instance.config.nickname;
       const cwd = instance.absoluteCwdPath();
-      if (!fs.existsSync(cwd)) {
-        rows.push({ level: "bad", name: `实例 ${name}`, value: `目录不存在：${cwd}` });
+      const cwdExists = await fsp
+        .stat(cwd)
+        .then((stat) => stat.isDirectory())
+        .catch(() => false);
+      if (!cwdExists) {
+        rows.push({ level: "bad", name: t("diag.row.instance", { name }), value: t("diag.missingDir", { path: cwd }) });
         continue;
       }
-      const port = instancePort(cwd);
+      const port = await instancePort(cwd);
       if (!port) continue;
       const used = await portInUse(port);
       const isRunning = instance.status() === 3;
       rows.push({
         level: used && !isRunning ? "warn" : "ok",
-        name: `实例 ${name}`,
+        name: t("diag.row.instance", { name }),
         value: used
-          ? `端口 ${port} 已监听${isRunning ? "（本实例运行中）" : "（可能被其他程序占用）"}`
-          : `端口 ${port} 空闲`
+          ? t("diag.portUsed", {
+              port,
+              reason: isRunning ? t("diag.portUsedBySelf") : t("diag.portUsedOther")
+            })
+          : t("diag.portFree", { port })
       });
     }
 

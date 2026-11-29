@@ -121,6 +121,15 @@ export function plain(text: string): string {
   return text.replace(/\{[^}]*\}/g, "");
 }
 
+/** Rows a (tagged) message occupies inside a box of `width` cells. */
+function wrappedRowCount(text: string, width: number): number {
+  const usable = Math.max(10, width - 4);
+  return text.split("\n").reduce((total, line) => {
+    const length = displayWidth(plain(line));
+    return total + Math.max(1, Math.ceil(length / usable));
+  }, 0);
+}
+
 /** Sparkline: values -> block characters. */
 export function sparkline(values: number[], width: number, maxValue?: number): string {
   const blocks = ["▁", "▂", "▃", "▄", "▅", "▆", "▇", "█"];
@@ -148,7 +157,7 @@ export function gauge(value: number, width: number, color = PAL.accent): string 
   return c(color, "█".repeat(filled)) + c(PAL.border, "░".repeat(Math.max(0, width - filled)));
 }
 
-/** Format view hints like "s 启动  t 停止" into colored key chips. */
+/** Format view hints like "s start  t stop" into colored key chips. */
 export function formatHints(hints: string): string {
   return hints
     .split(/\s{2,}/)
@@ -197,9 +206,16 @@ export function headerLine(
   options: { title: string; meta?: string; breadcrumb?: string }
 ): string {
   const breadcrumb = options.breadcrumb ? c(PAL.dim, options.breadcrumb + "  ›  ") : "";
-  const title = breadcrumb + c(PAL.bright, options.title);
-  const meta = options.meta ? c(PAL.muted, options.meta) : "";
-  const gap = Math.max(1, width - displayWidth(plain(title)) - displayWidth(plain(meta)) - 4);
+  const titleText = truncateDisplay(options.title, Math.max(8, width - 24));
+  const title = breadcrumb + c(PAL.bright, escapeTags(titleText));
+  const titleWidth = displayWidth(plain(title));
+  // English meta strings are longer than the Chinese ones: clip them instead
+  // of letting the header wrap over the rule below it.
+  const metaText = options.meta
+    ? truncateDisplay(options.meta, Math.max(0, width - titleWidth - 5))
+    : "";
+  const meta = metaText ? c(PAL.muted, metaText) : "";
+  const gap = Math.max(1, width - titleWidth - displayWidth(metaText) - 4);
   return title + " ".repeat(gap) + meta;
 }
 
@@ -465,8 +481,7 @@ export class Ui {
 
   alert(title: string, message: string, onClose?: () => void) {
     const width = Math.min(92, Math.max(46, (this.screen.width as number) - 8));
-    const lines = message.split("\n");
-    const height = Math.min((this.screen.height as number) - 3, lines.length + 6);
+    const height = Math.min((this.screen.height as number) - 3, wrappedRowCount(message, width) + 6);
     const box = blessed.box({
       parent: this.screen,
       top: "center",
@@ -509,7 +524,7 @@ export class Ui {
       top: "center",
       left: "center",
       width,
-      height: Math.min((this.screen.height as number) - 3, message.split("\n").length + 6),
+      height: Math.min((this.screen.height as number) - 3, wrappedRowCount(message, width) + 6),
       ...this.modalFrame(title, PAL.yellow),
       tags: true,
       padding: { left: 1, right: 1 },
@@ -570,7 +585,7 @@ export class Ui {
       right: 2,
       height: 2,
       tags: true,
-      content: `\n${c(PAL.dim, `${options.hint ?? ""}  Enter 确认   Esc 取消`)}`
+      content: `\n${c(PAL.dim, `${options.hint ?? ""}  ${t("ui.prompt.hint")}`)}`
     });
 
     let finished = { value: false };
@@ -664,7 +679,7 @@ export class Ui {
       right: 2,
       height: 1,
       tags: true,
-      content: c(PAL.dim, `${options.hint ?? ""}  Tab 下一项   Enter 下一项/提交   Esc 取消`)
+      content: c(PAL.dim, `${options.hint ?? ""}  ${t("ui.form.hint")}`)
     });
 
     const submit = () => {
@@ -755,7 +770,10 @@ export class Ui {
       right: 2,
       height: 1,
       tags: true,
-      content: c(PAL.dim, `Enter 选择   Esc 取消${searchable ? "   输入关键字可过滤" : ""}`)
+      content: c(
+        PAL.dim,
+        `${t("ui.select.hint")}${searchable ? `   ${t("ui.select.filter")}` : ""}`
+      )
     });
     list.on("select", (_item: unknown, index: number) => {
       const value = items[index].value;

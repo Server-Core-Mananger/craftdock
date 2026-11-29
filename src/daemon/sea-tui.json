@@ -3,7 +3,7 @@
   "output": "production/tui-sea.blob",
   "disableExperimentalSEAWarning": true,
   "useSnapshot": false,
-  "useCodeCache": false,
+  "useCodeCache": true,
   "assets": {
     "xterm-256color": "node_modules/blessed/usr/xterm-256color",
     "xterm": "node_modules/blessed/usr/xterm",

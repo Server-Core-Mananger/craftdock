@@ -33,7 +33,7 @@ export class InstancesView extends BaseView {
   }
 
   get hints(): string {
-    return "↑↓ 选择  Enter 管理  s/t/r/k 启停重启强杀  x 删除  n 新建  i 镜像  o 导入  P 批量分配端口  / 搜索  T 标签  Esc 返回";
+    return t("inst.hints");
   }
 
   protected build() {
@@ -89,13 +89,13 @@ export class InstancesView extends BaseView {
     this.box.setContent(lines.join("\n"));
 
     const running = instances.filter((instance) => instance.status() === Instance.STATUS_RUNNING).length;
-    const metaParts = [`${instances.length} 个实例`, `运行 ${running}`];
+    const metaParts = [t("inst.meta.total", { n: instances.length }), t("inst.meta.running", { n: running })];
     if (instances.length > rows) {
       metaParts.push(`${this.offset + 1}-${Math.min(instances.length, this.offset + rows)}/${instances.length}`);
     }
     const installing = instances.filter((instance) => instanceService.getInstallProgress(instance.instanceUuid)).length;
     if (installing) metaParts.push(`↓ ${installing}`);
-    if (this.filter) metaParts.push(`筛选 ${this.filter}`);
+    if (this.filter) metaParts.push(t("inst.meta.filter", { kw: this.filter }));
     if (this.tagFilter) metaParts.push(`#${this.tagFilter}`);
     this.pageHeader?.header.setContent(
       headerLine(width - 4, { title: t("inst.title"), meta: metaParts.join("  ·  ") })
@@ -320,17 +320,17 @@ export class InstancesView extends BaseView {
   /** Import an exported instance archive (zip / 7z) as a new instance. */
   private importInstance() {
     this.app.ui.prompt({
-      title: "导入实例",
-      label: "备份文件路径（.zip / .7z）",
+      title: t("inst.import.title"),
+      label: t("inst.import.label"),
       value: "",
       onSubmit: (value) => {
         const file = value.trim().replace(/^"(.*)"$/, "$1");
         if (!file || !fs.existsSync(file)) {
-          this.app.message(`文件不存在：${file || "（空）"}`, "error");
+          this.app.message(t("inst.import.missing", { file: file || t("inst.import.empty") }), "error");
           return false;
         }
         const nickname = path.basename(file).replace(/\.(zip|7z)$/i, "") || "imported";
-        const close = this.app.ui.busy("正在导入实例…");
+        const close = this.app.ui.busy(t("inst.import.busy"));
         void (async () => {
           let created: Instance | undefined;
           try {
@@ -346,7 +346,9 @@ export class InstancesView extends BaseView {
               startCommand: detected.command ?? ""
             } as any);
             this.app.message(
-              `导入完成：${nickname}${detected.command ? "（已识别启动命令）" : "（请到配置填写启动命令）"}`,
+              detected.command
+                ? t("inst.import.doneCmd", { name: nickname })
+                : t("inst.import.doneNoCmd", { name: nickname }),
               "success"
             );
             opsLog.add("import", `${nickname} <- ${file}`, "success");
@@ -357,7 +359,7 @@ export class InstancesView extends BaseView {
                 instanceService.remove(created.instanceUuid, true);
               } catch (cleanupError) {}
             }
-            this.app.message(`导入失败：${error?.message ?? error}`, "error");
+            this.app.message(t("inst.import.failed", { err: error?.message ?? error }), "error");
           } finally {
             close();
           }
@@ -411,7 +413,7 @@ export class InstancesView extends BaseView {
         : `${text.replace(/\s*$/, "")}\nserver-port=${port}\n`;
       fs.writeFileSync(file, next, "utf-8");
     } catch (error: any) {
-      this.app.message(`写入 server.properties 失败：${error?.message ?? error}`, "warn");
+      this.app.message(t("inst.port.writeFailed", { err: error?.message ?? error }), "warn");
     }
   }
 
@@ -447,15 +449,15 @@ export class InstancesView extends BaseView {
     }
 
     if (!updates.length) {
-      this.app.message("所有实例的端口都唯一且有效，无需调整", "success");
+      this.app.message(t("inst.port.allValid"), "success");
       return;
     }
     const summary = updates
       .map((item) => `${item.instance.config.nickname}: ${item.from || "-"} → ${item.to}`)
       .join("\n");
     this.app.ui.confirm(
-      "批量分配端口",
-      `将调整 ${updates.length} 个实例：\n${summary}\n\n运行中的实例需要重启后生效。`,
+      t("inst.port.title"),
+      t("inst.port.confirm", { n: updates.length, summary }),
       () => {
         try {
           for (const item of updates) {
@@ -473,7 +475,7 @@ export class InstancesView extends BaseView {
           globalConfiguration.config.currentAllocatablePort = next;
           globalConfiguration.store();
           opsLog.add("port allocate", updates.map((item) => `${item.instance.config.nickname}:${item.to}`).join(","), "success");
-          this.app.message(`已为 ${updates.length} 个实例分配新端口`, "success");
+          this.app.message(t("inst.port.done", { n: updates.length }), "success");
           this.refresh();
         } catch (error: any) {
           this.app.message(error?.message ?? String(error), "error");

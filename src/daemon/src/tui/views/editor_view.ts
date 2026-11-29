@@ -132,11 +132,11 @@ export class EditorView extends BaseView {
   }
 
   get hints(): string {
-    if (this.mode === "insert") return "Esc 普通模式   Ctrl+S 保存";
+    if (this.mode === "insert") return t("editor.hintInsert");
     if (this.mode === "visual" || this.mode === "visual-line") {
-      return "y 复制   d 删除   c 修改   Esc 取消   hjkl 扩展选区";
+      return t("editor.hintVisual");
     }
-    return "i 进入编辑模式   : 命令   / 搜索   dd yy p   u 撤销   Ctrl+S 保存   Esc 退出";
+    return t("editor.hintNormal");
   }
 
   /** Insert mode owns typed characters, so global `?` must not open help. */
@@ -146,7 +146,7 @@ export class EditorView extends BaseView {
 
   protected build() {
     const name = instanceService.get(this.instanceUuid)?.config.nickname ?? "";
-    this.page(this.title, "Neovim 模式 · :w 保存 · :q 退出", name || undefined);
+    this.page(this.title, t("editor.subtitle"), name || undefined);
     this.body = blessed.box({
       parent: this.root,
       top: 2,
@@ -186,7 +186,7 @@ export class EditorView extends BaseView {
   private setContent(content: string) {
     // Refuse binary/huge files: writing them back as UTF-8 would corrupt them.
     if (content.length > 4 * 1024 * 1024 || /[\u0000-\u0008\u000B\u000C\u000E-\u001F]/.test(content)) {
-      this.app.message("二进制或过大的文件不支持文本编辑", "error");
+      this.app.message(t("editor.binaryTooLarge"), "error");
       this.close();
       return;
     }
@@ -310,7 +310,7 @@ export class EditorView extends BaseView {
   private undo() {
     const op = this.undoStack.pop();
     if (!op) {
-      this.app.message("已经是最早的修改", "info");
+      this.app.message(t("editor.noOlderChange"), "info");
       return;
     }
     const end = this.advance(op.from, op.inserted);
@@ -325,7 +325,7 @@ export class EditorView extends BaseView {
   private redo() {
     const op = this.redoStack.pop();
     if (!op) {
-      this.app.message("没有可重做的修改", "info");
+      this.app.message(t("editor.noRedo"), "info");
       return;
     }
     const end = this.advance(op.from, op.removed);
@@ -613,12 +613,12 @@ export class EditorView extends BaseView {
       : c(PAL.bright, this.title);
     // NORMAL mode is read-only: keep the way into edit mode permanently visible
     // in the status line instead of only in the app footer.
-    const editHint = this.mode === "insert" ? "" : `  ${c(PAL.dim, "输入 i 进入编辑模式")}`;
+    const editHint = this.mode === "insert" ? "" : `  ${c(PAL.dim, t("editor.enterEditHint"))}`;
     const left = `${chip}  ${file}${editHint}`;
     const right =
       `${c(PAL.muted, `${this.row + 1}:${this.col + 1}`)}  ` +
       `${c(PAL.dim, this.relativeNumber ? "rnu" : "nu")}  ` +
-      `${c(PAL.dim, `${this.lines.length} 行`)}  ${c(PAL.dim, this.lang.label)}`;
+      `${c(PAL.dim, t("editor.lines", { n: this.lines.length }))}  ${c(PAL.dim, t(this.lang.label))}`;
     const width = this.contentWidth(120);
     const gap = Math.max(1, width - 4 - displayWidth(plain(left)) - displayWidth(plain(right)));
     this.status.setContent(left + " ".repeat(gap) + right);
@@ -653,7 +653,7 @@ export class EditorView extends BaseView {
       for (const [start] of ranges) hits.push({ row, col: start });
     }
     if (!hits.length) {
-      this.app.message(`未找到：${this.searchPattern}`, "warn");
+      this.app.message(t("editor.searchNotFound", { q: this.searchPattern }), "warn");
       return;
     }
     const current: Pos = { row: this.row, col: this.col };
@@ -677,8 +677,8 @@ export class EditorView extends BaseView {
 
   private openCommandLine() {
     this.app.ui.prompt({
-      title: "命令",
-      label: "w 保存 · q 退出 · wq 保存并退出 · set nu/rnu · e 文件 · 数字 跳行",
+      title: t("editor.commandTitle"),
+      label: t("editor.commandHint"),
       value: "",
       onSubmit: (raw) => {
         const command = raw.trim().replace(/^:/, "");
@@ -729,7 +729,7 @@ export class EditorView extends BaseView {
           this.refresh();
           return;
         }
-        this.app.message(`未知命令：${command}`, "warn");
+        this.app.message(t("editor.unknownCommand", { cmd: command }), "warn");
     }
   }
 
@@ -751,7 +751,7 @@ export class EditorView extends BaseView {
         this.relativeNumber = false;
         break;
       default:
-        this.app.message(`未知选项：${option}`, "warn");
+        this.app.message(t("editor.unknownOption", { opt: option }), "warn");
         return;
     }
     this.refresh();
@@ -767,7 +767,7 @@ export class EditorView extends BaseView {
 
   private openSearch() {
     this.app.ui.prompt({
-      title: "搜索",
+      title: t("editor.searchTitle"),
       value: "",
       onSubmit: (raw) => {
         const pattern = raw.trim().replace(/^\//, "");
@@ -913,7 +913,7 @@ export class EditorView extends BaseView {
       };
     }
     this.mode = "normal";
-    this.app.message(`已复制 ${this.yankBuffer.text.length} 行`, "success");
+    this.app.message(t("editor.yanked", { n: this.yankBuffer.text.length }), "success");
     this.clampCursor();
     this.refresh();
   }
@@ -986,13 +986,13 @@ export class EditorView extends BaseView {
   private yankLines(count = 1) {
     const end = Math.min(this.lines.length, this.row + count);
     this.yankBuffer = { text: this.lines.slice(this.row, end), linewise: true };
-    this.app.message(`已复制 ${end - this.row} 行`, "success");
+    this.app.message(t("editor.yanked", { n: end - this.row }), "success");
     this.refresh();
   }
 
   private paste(after = true) {
     if (!this.yankBuffer.text.length) {
-      this.app.message("寄存器为空", "info");
+      this.app.message(t("editor.registerEmpty"), "info");
       return;
     }
     if (this.yankBuffer.linewise) {

@@ -33,11 +33,11 @@ export class RconView extends BaseView {
   }
 
   get title(): string {
-    return "RCON 控制台";
+    return t("rcon.title");
   }
 
   get hints(): string {
-    return "Enter/i 发送命令   c 清空   r 刷新   Esc 返回";
+    return t("rcon.hint");
   }
 
   protected build() {
@@ -64,10 +64,12 @@ export class RconView extends BaseView {
 
   private target(): string {
     const config = this.instance?.config;
-    if (!config) return "未找到实例";
+    if (!config) return t("inst.noInstance");
     const host = config.rconIp || "127.0.0.1";
     const port = config.rconPort || "-";
-    return config.enableRcon ? `${host}:${port}` : `未启用 RCON（${host}:${port}）`;
+    return config.enableRcon
+      ? `${host}:${port}`
+      : t("rcon.notEnabledTarget", { host, port });
   }
 
   refresh() {
@@ -77,24 +79,27 @@ export class RconView extends BaseView {
     if (!config) {
       lines.push(c(PAL.red, t("inst.noInstance")));
     } else if (!config.enableRcon) {
-      lines.push(c(PAL.yellow, "RCON 未启用，无法发送命令"));
-      lines.push(c(PAL.dim, "到「实例 → 配置」开启 enableRcon，并填写 rconPort / rconPassword 后重启服务器"));
+      lines.push(c(PAL.yellow, t("rcon.disabled")));
+      lines.push(c(PAL.dim, t("rcon.disabledHint")));
     } else if (!config.rconPassword) {
-      lines.push(c(PAL.yellow, "RCON 密码为空：请在实例配置里填写 rconPassword"));
+      lines.push(c(PAL.yellow, t("rcon.noPassword")));
     } else {
       lines.push(
-        `${c(PAL.dim, "目标")} ${c(PAL.text, `${config.rconIp || "127.0.0.1"}:${config.rconPort}`)}   ` +
-          `${c(PAL.dim, "状态")} ${c(PAL.green, "已配置")}`
+        `${c(PAL.dim, t("rcon.target"))} ${c(
+          PAL.text,
+          `${config.rconIp || "127.0.0.1"}:${config.rconPort}`
+        )}   ` +
+          `${c(PAL.dim, t("common.status"))} ${c(PAL.green, t("rcon.configured"))}`
       );
     }
     lines.push("");
     if (!this.history.length) {
-      lines.push(c(PAL.dim, "还没有命令记录，按 Enter 或 i 发送第一条命令"));
+      lines.push(c(PAL.dim, t("rcon.empty")));
     }
     const width = Math.max(20, this.contentWidth(120) - 4);
     for (const entry of this.history) {
       lines.push(`${c(PAL.dim, entry.time)} ${c(PAL.accent, `> ${escapeTags(entry.command)}`)}`);
-      const reply = entry.reply.trim() || (entry.error ? "（无输出）" : "（服务器已接受）");
+      const reply = entry.reply.trim() || (entry.error ? t("rcon.noReply") : t("rcon.accepted"));
       for (const line of reply.split("\n").slice(0, 20)) {
         lines.push(`  ${c(entry.error ? PAL.red : PAL.muted, escapeTags(truncateDisplay(line, width - 2)))}`);
       }
@@ -113,13 +118,13 @@ export class RconView extends BaseView {
   private promptCommand() {
     const config = this.instance?.config;
     if (!config || !config.enableRcon || !config.rconPassword) {
-      this.app.message("请先在实例配置中启用 RCON 并填写密码", "warn");
+      this.app.message(t("rcon.needConfig"), "warn");
       return;
     }
     if (this.sending) return;
     this.app.ui.prompt({
-      title: "RCON 命令",
-      label: "命令（例如 list / say hello）",
+      title: t("rcon.promptTitle"),
+      label: t("rcon.promptLabel"),
       value: "",
       onSubmit: (value) => {
         const command = value.trim();
@@ -143,7 +148,7 @@ export class RconView extends BaseView {
     try {
       const authenticated = await client.authenticate(config.rconPassword);
       if (!authenticated && !client.isAuthenticated()) {
-        throw new Error("RCON 认证失败：请检查 rconPassword 与服务器 enable-rcon 设置");
+        throw new Error(t("rcon.authFailed"));
       }
       const reply = await client.execute(command);
       this.push({
@@ -153,7 +158,7 @@ export class RconView extends BaseView {
         error: false
       });
       opsLog.add("rcon", `${config.nickname}: ${command}`, "success");
-      this.app.message(`RCON 已执行：${command}`, "success");
+      this.app.message(t("rcon.done", { command }), "success");
     } catch (error: any) {
       this.push({
         time: formatClock(),
@@ -161,7 +166,7 @@ export class RconView extends BaseView {
         reply: error?.message ?? String(error),
         error: true
       });
-      this.app.message(`RCON 失败：${error?.message ?? error}`, "error");
+      this.app.message(t("rcon.failed", { err: error?.message ?? error }), "error");
     } finally {
       try {
         await client.disconnect();

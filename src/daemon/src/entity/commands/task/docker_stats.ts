@@ -4,7 +4,14 @@ import Instance from "../../instance/instance";
 import { ILifeCycleTask } from "../../instance/life_cycle";
 
 export default class DockerStatsTask implements ILifeCycleTask {
-  private static defaultDocker = new DefaultDocker();
+  // Created on first use: a module-scope client would connect (and, in TUI
+  // builds where dockerode is stubbed, throw) during import.
+  private static defaultDocker: DefaultDocker | undefined;
+
+  private static get docker(): DefaultDocker {
+    DockerStatsTask.defaultDocker ??= new DefaultDocker();
+    return DockerStatsTask.defaultDocker;
+  }
 
   public status: number = 0;
   public name: string = "DockerStats";
@@ -117,7 +124,7 @@ export default class DockerStatsTask implements ILifeCycleTask {
     this.isUpdating = true;
 
     try {
-      const container = DockerStatsTask.defaultDocker.getContainer(containerId);
+      const container = DockerStatsTask.docker.getContainer(containerId);
       const stats = await container.stats({ stream: false });
 
       let rxBytes: number | undefined = undefined;

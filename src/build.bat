@@ -52,7 +52,15 @@ if exist "%BASE_DIR%daemon\dist" rd /s /q "%BASE_DIR%daemon\dist"
 
 copy "%BASE_DIR%prod-scripts\windows\start-craftdock.bat" "%BASE_DIR%production-code\start-craftdock.bat" >nul
 
-set ZIP_NAME=craftdock-10.18.3-windows-amd64.zip
+REM The release version comes from ./package.json so the archive name can never
+REM drift from the version shown inside the program.
+for /f "usebackq delims=" %%v in (`node -p "require('./package.json').version"`) do set CRAFTDOCK_VERSION=%%v
+if "%CRAFTDOCK_VERSION%"=="" (
+    echo ERROR: Unable to read "version" from ./package.json
+    exit /b 1
+)
+
+set ZIP_NAME=craftdock-%CRAFTDOCK_VERSION%-windows-amd64.zip
 tar -a -c -f "%BASE_DIR%%ZIP_NAME%" -C "%BASE_DIR%production-code" .
 
 echo ------------

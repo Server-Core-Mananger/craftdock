@@ -1,6 +1,6 @@
 import os from "os";
 import { BaseView, type AppLike } from "../base";
-import { c, createFlatList, escapeTags, PAL, padDisplay, truncateDisplay, type UiKey } from "../ui";
+import { c, createFlatList, displayWidth, escapeTags, PAL, padDisplay, truncateDisplay, type UiKey } from "../ui";
 import { boolText, formatBytes, parseBool, parseNumber } from "../format";
 import { setLanguage, t } from "../lang";
 import { globalConfiguration } from "../../entity/config";
@@ -22,16 +22,16 @@ const FIELDS = [
 const CUSTOM_BACKGROUND = "__custom__";
 
 /** Preset page backgrounds; empty value = follow the active theme. */
-const BACKGROUND_PRESETS: Array<{ label: string; value: string }> = [
-  { label: "跟随主题", value: "" },
-  { label: "深空蓝", value: "#101820" },
-  { label: "午夜蓝", value: "#0f172a" },
-  { label: "石墨灰", value: "#1c1c1e" },
-  { label: "暗夜绿", value: "#0f1a16" },
-  { label: "暗紫", value: "#16101f" },
-  { label: "暖褐", value: "#1a1512" },
-  { label: "米白（浅色）", value: "#eceff4" },
-  { label: "自定义…", value: CUSTOM_BACKGROUND }
+const BACKGROUND_PRESETS: Array<{ labelKey: string; value: string }> = [
+  { labelKey: "set.bg.follow", value: "" },
+  { labelKey: "set.bg.space", value: "#101820" },
+  { labelKey: "set.bg.midnight", value: "#0f172a" },
+  { labelKey: "set.bg.graphite", value: "#1c1c1e" },
+  { labelKey: "set.bg.nightGreen", value: "#0f1a16" },
+  { labelKey: "set.bg.purple", value: "#16101f" },
+  { labelKey: "set.bg.warmBrown", value: "#1a1512" },
+  { labelKey: "set.bg.offWhite", value: "#eceff4" },
+  { labelKey: "set.bg.custom", value: CUSTOM_BACKGROUND }
 ];
 
 export class SettingsView extends BaseView {
@@ -50,7 +50,7 @@ export class SettingsView extends BaseView {
   }
 
   get hints(): string {
-    return "Enter 编辑   s 保存   L 查看日志   Esc 返回";
+    return t("set.hint");
   }
 
   private loadValues() {
@@ -80,16 +80,24 @@ export class SettingsView extends BaseView {
     if (!this.list) return;
     const cfg = globalConfiguration.config;
     const contentWidth = this.contentWidth();
-    const valueWidth = Math.max(20, contentWidth - 50);
+    // Label column follows the active language (English labels are longer).
+    const labelWidth = Math.min(
+      56,
+      Math.max(28, ...FIELDS.map((field) => displayWidth(t(field.label))))
+    );
+    const valueWidth = Math.max(16, contentWidth - labelWidth - 4);
     const items = FIELDS.map((field) => {
       const raw =
         field.key === "tuiTheme"
-          ? getTheme(this.values.tuiTheme).label
+          ? t(getTheme(this.values.tuiTheme).label)
           : field.key === "tuiBackground"
-          ? this.values.tuiBackground || "跟随主题"
+          ? this.values.tuiBackground || t("set.bg.follow")
           : this.values[field.key] ?? "";
       const value = truncateDisplay(raw, valueWidth);
-      return `${c(PAL.dim, padDisplay(t(field.label), 46))} ${c(PAL.text, escapeTags(value))}`;
+      return `${c(PAL.dim, padDisplay(truncateDisplay(t(field.label), labelWidth), labelWidth))} ${c(
+        PAL.text,
+        escapeTags(value)
+      )}`;
     });
     items.push("");
     items.push(c(PAL.dim, `${t("set.dataDir")}: ${process.cwd()}`));
@@ -112,7 +120,6 @@ export class SettingsView extends BaseView {
     items.push(c(PAL.dim, t("set.about")));
     items.push(
       `${c(PAL.dim, `${t("set.aboutAuthor")}: `)}${c(PAL.text, "mmm")}   ` +
-        `${c(PAL.dim, `${t("set.aboutQq")}: `)}${c(PAL.text, "1131093424")}   ` +
         `${c(PAL.dim, `${t("set.aboutLicense")}: `)}${c(PAL.text, "Apache-2.0")}`
     );
     items.push(c(PAL.dim, t("set.aboutStack")));
@@ -199,14 +206,14 @@ export class SettingsView extends BaseView {
     const items = THEMES.map((theme) => ({
       label:
         `${theme.id === current ? c(PAL.green, "●") : c(PAL.dim, "○")} ` +
-        `${c(theme.palette.accent, "▇▇")} ${theme.label} ${c(PAL.dim, theme.id)}`,
+        `${c(theme.palette.accent, "▇▇")} ${t(theme.label)} ${c(PAL.dim, theme.id)}`,
       value: theme.id
     }));
     this.app.ui.select(t("set.theme"), items, (id) => {
       this.values.tuiTheme = id;
       applyTheme(id, this.values.tuiBackground);
       this.persistTheme();
-      this.app.message(`${t("set.theme")}: ${getTheme(id).label}`, "success");
+      this.app.message(`${t("set.theme")}: ${t(getTheme(id).label)}`, "success");
       this.scheduleRestyle();
     });
   }
@@ -220,7 +227,7 @@ export class SettingsView extends BaseView {
           ? c(preset.value, "▇▇")
           : c(PAL.dim, "▇▇");
       const mark = preset.value === current ? c(PAL.green, "●") : c(PAL.dim, "○");
-      return { label: `${mark} ${swatch} ${preset.label}`, value: preset.value };
+      return { label: `${mark} ${swatch} ${t(preset.labelKey)}`, value: preset.value };
     });
     this.app.ui.select(t("set.background"), items, (value) => {
       if (value === CUSTOM_BACKGROUND) {
@@ -238,7 +245,7 @@ export class SettingsView extends BaseView {
     this.values.tuiBackground = hex;
     applyTheme(this.values.tuiTheme, hex);
     this.persistTheme();
-    this.app.message(hex ? `背景色：${hex}` : "背景色：跟随主题", "success");
+    this.app.message(hex ? t("set.bg.applied", { hex }) : t("set.bg.followTheme"), "success");
     this.scheduleRestyle();
   }
 
@@ -246,13 +253,13 @@ export class SettingsView extends BaseView {
   private editBackground() {
     this.app.ui.prompt({
       title: t("set.background"),
-      label: "输入 #rrggbb；留空 = 跟随主题（浅色背景会自动切换深色文字）",
+      label: t("set.bg.customLabel"),
       value: this.values.tuiBackground,
       onSubmit: (value) => {
         const text = value.trim();
         const hex = normalizeBackground(text);
         if (text && !hex) {
-          this.app.message("颜色格式应为 #rrggbb，例如 #1a1b26", "error");
+          this.app.message(t("set.bg.invalid"), "error");
           return false;
         }
         this.applyBackground(hex ?? "");

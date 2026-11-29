@@ -41,7 +41,7 @@ export class DetailView extends BaseView {
   }
 
   get hints(): string {
-    return "↑↓ 选择  Enter 确认  s/t/r/k 启停重启强杀  w 世界  o RCON  c 克隆  e 导出  x 删除  Esc 返回";
+    return t("detail.hint");
   }
 
   protected build() {
@@ -66,59 +66,59 @@ export class DetailView extends BaseView {
       run: () => openInstanceTab(this.app, this.instanceUuid, key)
     });
     return [
-      tab("terminal", t("tab.terminal"), "实时输出 · 按 i 输入命令"),
-      tab("files", t("tab.files"), "浏览 / 上传 / 下载 / 解压"),
-      tab("config", t("tab.config"), "实例参数与 server.properties"),
-      tab("players", t("tab.players"), "白名单 / OP 管理"),
-      tab("schedule", t("tab.schedule"), "定时启停与命令"),
-      tab("backups", t("tab.backups"), "创建 / 恢复 / 删除"),
-      tab("mods", t("tab.mods"), "模组 / 插件 · 一键安装"),
-      tab("java", t("tab.java"), "为实例指定运行时"),
-      tab("frp", t("tab.frp"), "Sakura Frp 内网穿透"),
-      tab("overview", t("tab.overview"), "资源趋势与详细信息"),
+      tab("terminal", t("tab.terminal"), t("detail.tab.terminal")),
+      tab("files", t("tab.files"), t("detail.tab.files")),
+      tab("config", t("tab.config"), t("detail.tab.config")),
+      tab("players", t("tab.players"), t("detail.tab.players")),
+      tab("schedule", t("tab.schedule"), t("detail.tab.schedule")),
+      tab("backups", t("tab.backups"), t("detail.tab.backups")),
+      tab("mods", t("tab.mods"), t("detail.tab.mods")),
+      tab("java", t("tab.java"), t("detail.tab.java")),
+      tab("frp", t("tab.frp"), t("detail.tab.frp")),
+      tab("overview", t("tab.overview"), t("detail.tab.overview")),
       {
-        label: "世界管理",
-        desc: "世界大小 · 备份 / 删除 / 切换",
+        label: t("detail.world"),
+        desc: t("detail.world.desc"),
         run: () => this.app.push(new WorldView(this.app, this.instanceUuid), () => new DetailView(this.app, this.instanceUuid))
       },
       {
-        label: "RCON 控制台",
-        desc: "不经 PTY 直接发送命令",
+        label: t("detail.rconConsole"),
+        desc: t("detail.rcon.desc"),
         run: () => this.app.push(new RconView(this.app, this.instanceUuid), () => new DetailView(this.app, this.instanceUuid))
       },
       {
-        label: "克隆实例",
-        desc: "复制文件与配置生成新实例",
+        label: t("detail.clone"),
+        desc: t("detail.clone.desc"),
         run: () => this.cloneInstance()
       },
       {
-        label: "导出实例",
-        desc: "打包为 zip 便于迁移",
+        label: t("detail.export"),
+        desc: t("detail.export.desc"),
         run: () => void this.exportInstance()
       },
       {
         label: t("inst.action.start"),
-        desc: "启动实例",
+        desc: t("detail.start.desc"),
         run: () => void this.act("start")
       },
       {
         label: t("inst.action.stop"),
-        desc: "发送停止命令",
+        desc: t("detail.stop.desc"),
         run: () => void this.act("stop")
       },
       {
         label: t("inst.action.restart"),
-        desc: "停止后重新启动",
+        desc: t("detail.restart.desc"),
         run: () => void this.act("restart")
       },
       {
         label: t("inst.action.kill"),
-        desc: "强制结束进程",
+        desc: t("detail.kill.desc"),
         run: () => this.app.ui.confirm(t("inst.action.kill"), `${this.instance?.config.nickname}?`, () => void this.act("kill"))
       },
       {
-        label: "删除实例",
-        desc: "保留文件或连同文件一起删除",
+        label: t("detail.delete"),
+        desc: t("detail.delete.desc"),
         run: () => this.removeInstance()
       }
     ];
@@ -128,24 +128,27 @@ export class DetailView extends BaseView {
     const instance = this.instance;
     if (!instance) return;
     if (instance.status() !== Instance.STATUS_STOP) {
-      this.app.message("请先停止实例再删除", "warn");
+      this.app.message(t("detail.stopFirst"), "warn");
       return;
     }
     const nickname = instance.config.nickname;
     this.app.ui.select(
-      `删除实例 · ${nickname}`,
+      t("detail.deleteSelect", { name: nickname }),
       [
-        { label: "仅删除实例记录（保留服务端文件）", value: false },
-        { label: "删除实例并删除全部服务端文件（不可恢复）", value: true }
+        { label: t("detail.delete.keep"), value: false },
+        { label: t("detail.delete.files"), value: true }
       ],
       (deleteFiles) => {
         this.app.ui.confirm(
-          "删除实例",
-          `${nickname}${deleteFiles ? " 及其全部文件" : ""}，确定删除？`,
+          t("detail.delete"),
+          t("detail.delete.confirm", {
+            name: nickname,
+            extra: deleteFiles ? t("detail.delete.withFiles") : ""
+          }),
           () => {
             try {
               instanceService.remove(instance.instanceUuid, Boolean(deleteFiles));
-              this.app.message(`已删除实例：${nickname}`, "success");
+              this.app.message(t("detail.deleted", { name: nickname }), "success");
               this.app.back();
             } catch (error: any) {
               this.app.message(error?.message ?? String(error), "error");
@@ -190,7 +193,7 @@ export class DetailView extends BaseView {
         : t("inst.phase.extract")
       : `● ${statusText(status)}`;
     const lines: string[] = [];
-    lines.push(c(PAL.dim, "实例") + "  " + c(PAL.bright, config.nickname) + "    " + c(install ? PAL.cyan : color, badge));
+    lines.push(c(PAL.dim, t("detail.label.instance")) + "  " + c(PAL.bright, config.nickname) + "    " + c(install ? PAL.cyan : color, badge));
     lines.push(
       c(
         PAL.dim,
@@ -203,7 +206,7 @@ export class DetailView extends BaseView {
     lines.push(
       c(PAL.dim, `ID ${instance.instanceUuid}`) +
         (alert
-          ? `    ${c(PAL.red, "⚠ 输出异常")} ${c(
+          ? `    ${c(PAL.red, t("detail.outAlert"))} ${c(
               PAL.muted,
               truncateDisplay(alert.line, Math.max(10, width - 60))
             )}`
@@ -235,7 +238,14 @@ export class DetailView extends BaseView {
     if (showIndicator) {
       lines.push("");
       lines.push(
-        c(PAL.dim, `第 ${this.offset + 1}-${Math.min(entries.length, this.offset + rows)} / ${entries.length} 项`)
+        c(
+          PAL.dim,
+          t("detail.range", {
+            from: this.offset + 1,
+            to: Math.min(entries.length, this.offset + rows),
+            total: entries.length
+          })
+        )
       );
     }
     this.box.setContent(lines.join("\n"));
@@ -250,11 +260,7 @@ export class DetailView extends BaseView {
     const instance = this.instance;
     if (!instance) return;
     if (instance.status() !== Instance.STATUS_STOP) {
-      this.app.ui.confirm(
-        "克隆实例",
-        "实例正在运行，复制过程中文件可能变化。建议先停止实例，仍要继续？",
-        () => this.promptClone(instance)
-      );
+      this.app.ui.confirm(t("detail.clone"), t("detail.clone.running"), () => this.promptClone(instance));
       return;
     }
     this.promptClone(instance);
@@ -262,20 +268,23 @@ export class DetailView extends BaseView {
 
   private promptClone(instance: Instance) {
     this.app.ui.prompt({
-      title: "克隆实例",
-      label: "新实例名称",
+      title: t("detail.clone"),
+      label: t("detail.clone.name"),
       value: `${instance.config.nickname}-copy`,
       onSubmit: (value) => {
         const nickname = value.trim();
         if (!nickname) return false;
-        const close = this.app.ui.busy("正在复制实例文件…");
+        const close = this.app.ui.busy(t("detail.clone.copying"));
         void instanceService
           .cloneInstance(this.instanceUuid, nickname)
           .then((clone) => {
-            this.app.message(`已克隆为 ${clone.config.nickname}（端口 ${clone.config.basePort}）`, "success");
+            this.app.message(
+              t("detail.clone.done", { name: clone.config.nickname, port: clone.config.basePort }),
+              "success"
+            );
             opsLog.add("clone", `${instance.config.nickname} -> ${nickname}`, "success");
           })
-          .catch((error) => this.app.message(`克隆失败：${error?.message ?? error}`, "error"))
+          .catch((error) => this.app.message(t("detail.clone.failed", { err: error?.message ?? error }), "error"))
           .finally(() => close());
         return true;
       }
@@ -287,7 +296,7 @@ export class DetailView extends BaseView {
     if (!instance) return;
     const cwd = instance.absoluteCwdPath();
     if (!fs.existsSync(cwd)) {
-      this.app.message(`实例目录不存在：${cwd}`, "error");
+      this.app.message(t("detail.export.missing", { path: cwd }), "error");
       return;
     }
     const now = new Date();
@@ -297,15 +306,18 @@ export class DetailView extends BaseView {
       now.getHours()
     )}${pad(now.getMinutes())}${pad(now.getSeconds())}.zip`;
     const target = path.join(process.cwd(), "data", "Exports", name);
-    const close = this.app.ui.busy("正在导出实例…");
+    const close = this.app.ui.busy(t("detail.export.busy"));
     try {
       const entries = fs.readdirSync(cwd).filter((entry) => entry !== "backups" && entry !== "logs");
-      if (!entries.length) throw new Error("实例目录为空");
+      if (!entries.length) throw new Error(t("detail.export.empty"));
       await zipEntries(cwd, entries, target);
       opsLog.add("export", `${instance.config.nickname} -> ${name}`, "success");
-      this.app.ui.alert("导出完成", `已保存到：\n${target}\n\n大小：${formatBytes(fs.statSync(target).size)}`);
+      this.app.ui.alert(
+        t("detail.export.done"),
+        t("detail.export.saved", { path: target, size: formatBytes(fs.statSync(target).size) })
+      );
     } catch (error: any) {
-      this.app.message(`导出失败：${error?.message ?? error}`, "error");
+      this.app.message(t("detail.export.failed", { err: error?.message ?? error }), "error");
     } finally {
       close();
     }

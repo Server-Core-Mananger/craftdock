@@ -18,8 +18,8 @@ if not exist "craftdock.exe" (
 )
 
 echo  CraftDock  -  original terminal server manager inspired by MCSManager
-echo  Author: mmm    QQ group: 1131093424
-echo  Site: https://orangeartc0915.github.io/Server-core-manager/projects/
+echo  Author: mmm
+echo  Site: https://server-core-mananger.github.io/projects/craftdock/
 echo.
 
 rem Enlarge the console so the layout has enough rows/columns (best effort).

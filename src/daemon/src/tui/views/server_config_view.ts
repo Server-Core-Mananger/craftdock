@@ -36,12 +36,12 @@ export class CommonFilesView extends BaseView {
   }
 
   get hints(): string {
-    return "Enter 编辑   a 自定义文件路径   r 刷新   Esc 返回";
+    return t("srvcfg.hint");
   }
 
   protected build() {
     const name = instanceService.get(this.instanceUuid)?.config.nickname ?? "";
-    this.page(name, "常用服务端配置", t("inst.title"));
+    this.page(name, t("cfg.common"), t("inst.title"));
     this.list = createFlatList(this.root, 2);
     this.list.on("select", () => this.openSelected());
     this.main = this.list;
@@ -66,7 +66,7 @@ export class CommonFilesView extends BaseView {
     this.list.setItems(items);
     this.updatePage(
       instanceService.get(this.instanceUuid)?.config.nickname ?? "",
-      `常用配置  ·  ${this.files.length} 个文件`,
+      t("srvcfg.count", { n: this.files.length }),
       t("inst.title")
     );
     this.app.ui.render();
@@ -96,7 +96,7 @@ export class CommonFilesView extends BaseView {
     if (ch === "a") {
       this.app.ui.prompt({
         title: t("cfg.common"),
-        label: "相对实例根目录的文件路径",
+        label: t("srvcfg.pathLabel"),
         value: "",
         onSubmit: (value) => {
           const file = value.trim().replace(/\\/g, "/");
@@ -148,7 +148,7 @@ export class PropertiesView extends BaseView {
   }
 
   protected build() {
-    this.page(this.fileName, "键值编辑", t("inst.title"));
+    this.page(this.fileName, t("srvcfg.kvSubtitle"), t("inst.title"));
     this.list = createFlatList(this.root, 2);
     this.list.on("select", () => this.editValue());
     this.main = this.list;
@@ -201,7 +201,7 @@ export class PropertiesView extends BaseView {
     this.list.select(Math.min(previous, items.length - 1));
     this.updatePage(
       this.fileName,
-      `${this.dirty ? "● 未保存  ·  " : ""}${this.rows.length} 项`,
+      `${this.dirty ? `${t("srvcfg.dirty")}  ·  ` : ""}${t("srvcfg.rows", { n: this.rows.length })}`,
       t("inst.title")
     );
     this.app.ui.render();
@@ -229,7 +229,7 @@ export class PropertiesView extends BaseView {
       fm.cwd = ".";
       await fm.writeFile(this.fileName, this.lines.join("\n"));
       this.dirty = false;
-      this.updatePage(this.fileName, `${this.rows.length} 项`, t("inst.title"));
+      this.updatePage(this.fileName, t("srvcfg.rows", { n: this.rows.length }), t("inst.title"));
       this.app.message(t("props.saved"), "success");
       this.app.ui.render();
     } catch (error: any) {

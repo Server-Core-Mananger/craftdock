@@ -18,7 +18,7 @@ export class JavaView extends BaseView {
   }
 
   get hints(): string {
-    return "a 添加  d 下载  s 扫描系统  x 删除  b 绑定到实例  Enter 详情  Esc 返回";
+    return t("java.hint");
   }
 
   protected build() {
@@ -40,8 +40,8 @@ export class JavaView extends BaseView {
     const pathWidth = Math.max(20, screenWidth - 56);
     const items = this.runtimes.map((runtime) => {
       const state = runtime.downloading
-        ? c(PAL.yellow, `下载 ${String(runtime.progress ?? 0).padStart(3, " ")}%`)
-        : c(PAL.green, "● 已安装");
+        ? c(PAL.yellow, t("java.downloadProgress", { progress: String(runtime.progress ?? 0).padStart(3, " ") }))
+        : c(PAL.green, `● ${t("java.installed")}`);
       const using = runtime.usingInstances.length
         ? ` ${c(PAL.magenta, `×${runtime.usingInstances.length}`)}`
         : "";
@@ -55,7 +55,7 @@ export class JavaView extends BaseView {
     const previous = this.list.selected ?? 0;
     this.list.setItems(items);
     this.list.select(Math.min(previous, items.length - 1));
-    this.updatePage(t("java.title"), `${this.runtimes.length} 个运行时`, this.instanceUuid ? t("inst.title") : "");
+    this.updatePage(t("java.title"), t("java.count", { n: this.runtimes.length }), this.instanceUuid ? t("inst.title") : "");
     this.app.ui.render();
   }
 
@@ -103,12 +103,16 @@ export class JavaView extends BaseView {
       .join(", ");
     const lines = [
       `ID        ${runtime.id}`,
-      `版本      ${runtime.version ?? "-"}`,
-      `状态      ${runtime.downloading ? `下载 ${runtime.progress ?? 0}%` : "已安装"}`,
-      `路径      ${runtime.path ?? "-"}`,
-      `绑定实例  ${using || "-"}`,
+      `${t("java.versionLabel")}  ${runtime.version ?? "-"}`,
+      `${t("common.status")}  ${
+        runtime.downloading
+          ? t("java.downloadProgress", { progress: runtime.progress ?? 0 })
+          : t("java.installed")
+      }`,
+      `${t("common.path")}  ${runtime.path ?? "-"}`,
+      `${t("java.boundInstances")}  ${using || "-"}`,
       "",
-      "按 b 可把这个运行时绑定到指定实例。"
+      t("java.bindHint")
     ];
     this.app.ui.alert(`Java · ${runtime.id}`, lines.map((line) => escapeTags(line)).join("\n"));
   }
@@ -138,25 +142,25 @@ export class JavaView extends BaseView {
 
   private download() {
     const options = [
-      { label: "Java 21   ·   推荐（1.20.5 及以上）", value: "21" },
+      { label: t("java.option21"), value: "21" },
       { label: "Java 17   ·   1.18 ~ 1.20.4", value: "17" },
-      { label: "Java 8    ·   1.16.5 及更早版本", value: "8" },
-      { label: "Java 25   ·   最新 LTS", value: "25" }
+      { label: t("java.option8"), value: "8" },
+      { label: t("java.option25"), value: "25" }
     ];
     this.app.ui.select(
       t("java.downloadName"),
       options,
       (version) => {
-        this.app.message(`Java ${version} 开始下载（后台进行，可继续操作）`, "info");
+        this.app.message(t("java.downloadStart", { version }), "info");
         javaService
           .download("temurin", version, () => this.refresh())
           .then((id) => {
-            this.app.message(`Java ${version} 安装完成：${id}`, "success");
+            this.app.message(t("java.installDone", { version, id }), "success");
             opsLog.add("java install", `${version} -> ${id}`, "success");
             this.refresh();
           })
           .catch((error) => {
-            this.app.message(`Java ${version} 下载失败：${error?.message ?? error}`, "error");
+            this.app.message(t("java.downloadFailed", { version, err: error?.message ?? error }), "error");
             this.refresh();
           });
         this.refresh();
@@ -169,7 +173,7 @@ export class JavaView extends BaseView {
   private async scan() {
     const close = this.app.ui.busy(t("java.scan"));
     try {
-      const added = javaService.scanSystem();
+      const added = await javaService.scanSystem();
       close();
       this.app.message(
         added ? t("java.scanned", { n: added }) : t("java.scanEmpty"),

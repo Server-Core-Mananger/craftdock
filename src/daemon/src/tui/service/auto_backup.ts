@@ -2,6 +2,7 @@ import fs from "fs-extra";
 import path from "path";
 import Instance from "../../entity/instance/instance";
 import logger from "../../service/log";
+import { t } from "../lang";
 import { backupService } from "./backup_service";
 import { instanceService } from "./instance_service";
 
@@ -114,11 +115,20 @@ class AutoBackupService {
           await new Promise((resolve) => setTimeout(resolve, 2000));
         }
         const entry = await backupService.create(instanceUuid);
-        this.prune(instanceUuid, config.keep);
-        this.notify?.(`${instance.config.nickname} 定时备份完成：${entry.name}`, "success");
+        await this.prune(instanceUuid, config.keep);
+        this.notify?.(
+          t("svc.backup.done", { instance: instance.config.nickname, file: entry.name }),
+          "success"
+        );
         logger.info(`[TUI] Auto backup finished: ${instanceUuid} ${entry.name}`);
       } catch (error: any) {
-        this.notify?.(`${instance.config.nickname} 定时备份失败：${error?.message ?? error}`, "error");
+        this.notify?.(
+          t("svc.backup.failed", {
+            instance: instance.config.nickname,
+            err: error?.message ?? error
+          }),
+          "error"
+        );
         logger.warn(`[TUI] Auto backup failed: ${instanceUuid} ${error?.message ?? error}`);
       } finally {
         this.busy.delete(instanceUuid);
@@ -127,8 +137,8 @@ class AutoBackupService {
   }
 
   /** Delete the oldest archives beyond the configured keep count. */
-  private prune(instanceUuid: string, keep: number) {
-    const backups = backupService.list(instanceUuid);
+  private async prune(instanceUuid: string, keep: number) {
+    const backups = await backupService.list(instanceUuid);
     for (const backup of backups.slice(Math.max(1, keep))) {
       try {
         backupService.remove(instanceUuid, backup.name);

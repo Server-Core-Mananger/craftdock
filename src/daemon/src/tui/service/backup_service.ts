@@ -1,4 +1,5 @@
 import fs from "fs-extra";
+import { promises as fsp } from "fs";
 import path from "path";
 import InstanceSubsystem from "../../service/system_instance";
 import { instanceService } from "./instance_service";
@@ -17,23 +18,36 @@ class BackupService {
     return path.join(BACKUP_ROOT(), instanceUuid);
   }
 
-  list(instanceUuid: string): BackupEntry[] {
+  /** Async: the listing runs on the UI thread and must not block on IO. */
+  async list(instanceUuid: string): Promise<BackupEntry[]> {
     const dir = this.dir(instanceUuid);
-    if (!fs.existsSync(dir)) return [];
-    return fs
-      .readdirSync(dir)
-      .filter((name) => name.toLowerCase().endsWith(".zip"))
-      .map((name) => {
-        const stat = fs.statSync(path.join(dir, name));
-        return { name, size: stat.size, time: stat.mtimeMs };
-      })
+    let names: string[] = [];
+    try {
+      names = await fsp.readdir(dir);
+    } catch (error) {
+      return [];
+    }
+    const entries = await Promise.all(
+      names
+        .filter((name) => name.toLowerCase().endsWith(".zip"))
+        .map(async (name) => {
+          try {
+            const stat = await fsp.stat(path.join(dir, name));
+            return { name, size: stat.size, time: stat.mtimeMs };
+          } catch (error) {
+            return undefined;
+          }
+        })
+    );
+    return entries
+      .filter((entry): entry is BackupEntry => Boolean(entry))
       .sort((a, b) => b.time - a.time);
   }
 
-  listAll(): Array<{ instanceUuid: string; nickname: string; backups: BackupEntry[] }> {
+  async listAll(): Promise<Array<{ instanceUuid: string; nickname: string; backups: BackupEntry[] }>> {
     const result: Array<{ instanceUuid: string; nickname: string; backups: BackupEntry[] }> = [];
     for (const instance of InstanceSubsystem.getInstances()) {
-      const backups = this.list(instance.instanceUuid);
+      const backups = await this.list(instance.instanceUuid);
       if (backups.length) {
         result.push({
           instanceUuid: instance.instanceUuid,
@@ -49,9 +63,13 @@ class BackupService {
     const instance = instanceService.get(instanceUuid);
     if (!instance) throw new Error("Instance not found");
     const cwd = instance.absoluteCwdPath();
-    if (!fs.existsSync(cwd)) throw new Error(`Working directory not found: ${cwd}`);
-    const entries = fs
-      .readdirSync(cwd)
+    let names: string[] = [];
+    try {
+      names = await fsp.readdir(cwd);
+    } catch (error) {
+      throw new Error(`Working directory not found: ${cwd}`);
+    }
+    const entries = names
       .filter((name) => name !== "backups" && name !== "logs")
       .filter((name) => !/^mcsm_install_package\./i.test(name));
     if (!entries.length) throw new Error("Instance directory is empty");
@@ -63,7 +81,7 @@ class BackupService {
     )}${pad(now.getMinutes())}${pad(now.getSeconds())}.zip`;
     const target = path.join(this.dir(instanceUuid), name);
     await zipEntries(cwd, entries, target, onProgress);
-    const stat = fs.statSync(target);
+    const stat = await fsp.stat(target);
     return { name, size: stat.size, time: stat.mtimeMs };
   }
 
@@ -71,7 +89,9 @@ class BackupService {
     const instance = instanceService.get(instanceUuid);
     if (!instance) throw new Error("Instance not found");
     const zipFile = path.join(this.dir(instanceUuid), name);
-    if (!fs.existsSync(zipFile)) throw new Error("Backup not found");
+    await fsp.access(zipFile).catch(() => {
+      throw new Error("Backup not found");
+    });
     await extractZip(zipFile, instance.absoluteCwdPath());
   }
 

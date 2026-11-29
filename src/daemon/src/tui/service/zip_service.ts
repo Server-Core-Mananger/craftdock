@@ -4,6 +4,7 @@ import fs from "fs-extra";
 import path from "path";
 import StreamZip from "node-stream-zip";
 import { sevenZipBinaryPath } from "./embedded_assets";
+import { t } from "../lang";
 
 /** Validate that `child` stays inside `base`. */
 function ensureInside(base: string, child: string) {
@@ -75,7 +76,7 @@ function runSevenZip(args: string[], cwd: string): Promise<void> {
   return new Promise((resolve, reject) => {
     const binary = sevenZipBinaryPath();
     if (!binary) {
-      reject(new Error("内置 7z 组件缺失，请重新构建程序"));
+      reject(new Error(t("zip.err.missing7z")));
       return;
     }
     const child = spawn(binary, args, {
@@ -98,7 +99,7 @@ function runSevenZip(args: string[], cwd: string): Promise<void> {
         .filter(Boolean)
         .slice(-3)
         .join(" ");
-      reject(new Error(`7z 处理失败（退出码 ${code}）${detail ? "：" + detail : ""}`));
+      reject(new Error(t("zip.err.failed", { code: code ?? 0, detail: detail ? `: ${detail}` : "" })));
     });
   });
 }

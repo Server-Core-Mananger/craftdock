@@ -1,6 +1,6 @@
 {
   "name": "craftdock",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "description": "CraftDock - standalone terminal server manager for Windows Server Core",
   "author": "mmm, OrangeArc655743, OrangeArtc0915",

@@ -3,7 +3,7 @@ import fs from "fs-extra";
 import { InstanceStreamListener, QueryMapWrapper } from "@server-core-mananger/craftdock-common";
 import os from "os";
 import path from "path";
-import { Socket } from "socket.io";
+import type { Socket } from "socket.io";
 import { v4 } from "uuid";
 import StorageSubsystem from "../common/system_storage";
 import FunctionDispatcher from "../entity/commands/dispatcher";
@@ -141,6 +141,14 @@ class InstanceSubsystem extends EventEmitter {
       GLOBAL_INSTANCE_UUID_KEY
     );
 
+    // Container takeover is a web-daemon concern: the TUI build ships a
+    // dockerode stub and cannot create Docker instances, so it only restores
+    // the autoStart schedule.
+    const finishStartup = () => this.autoStart();
+    if (process.env.MCSM_TUI === "1") {
+      void finishStartup();
+      return;
+    }
     takeoverContainer()
       .catch((error) => {
         const reason = error.message || error;
@@ -149,7 +157,7 @@ class InstanceSubsystem extends EventEmitter {
         }
         logger.error(`${$t("TXT_CODE_8d4c8f7e")}: ${reason}`);
       })
-      .finally(() => this.autoStart());
+      .finally(finishStartup);
   }
 
   createInstance(cfg: any, persistence = true, uuid?: string) {
@@ -371,7 +379,11 @@ class InstanceSubsystem extends EventEmitter {
     this.instances.forEach((instance) => {
       if (!this.isGlobalInstance(instance)) newArr.push(instance);
     });
-    newArr = newArr.sort((a, b) => (a.config.nickname > a.config.nickname ? 1 : -1));
+    // Compare a against b (comparing a with itself made the order arbitrary).
+    // Numeric collation keeps "server2" before "server10".
+    newArr = newArr.sort((a, b) =>
+      a.config.nickname.localeCompare(b.config.nickname, undefined, { numeric: true })
+    );
     return newArr;
   }
 

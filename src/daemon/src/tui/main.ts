@@ -18,7 +18,7 @@ import InstanceSubsystem from "../service/system_instance";
 import { initVersionManager } from "../service/version";
 import versionAdapter from "../service/version_adapter";
 import { App, SectionDef } from "./app";
-import { setLanguage, t } from "./lang";
+import { getLanguage, setLanguage, t } from "./lang";
 import { applyTheme } from "./theme";
 import { instanceService } from "./service/instance_service";
 import { opsLog } from "./service/ops_log";
@@ -53,7 +53,9 @@ function initCore(): void {
 
   setLanguage(globalConfiguration.config.tuiLanguage || globalConfiguration.config.language);
   try {
-    i18next.changeLanguage(globalConfiguration.config.language || "en_us");
+    // The TUI bundle only ships zh_cn / en_us, so the daemon-side messages must
+    // follow the TUI language instead of the web-panel `language` setting.
+    i18next.changeLanguage(getLanguage());
   } catch (error) {
     // keep the default language
   }
@@ -167,51 +169,51 @@ function bootstrap() {
   const sections: SectionDef[] = [
     {
       key: "instances",
-      label: t("nav.instances"),
+      labelKey: "nav.instances",
       icon: "I",
-      desc: "实例列表 · 快速安装服务端",
+      descKey: "desc.instances",
       factory: () => new InstancesView(app!)
     },
     {
       key: "java",
-      label: t("nav.java"),
+      labelKey: "nav.java",
       icon: "J",
-      desc: "本机 Java 运行时",
+      descKey: "desc.java",
       factory: () => new JavaView(app!)
     },
     {
       key: "backups",
-      label: t("nav.backups"),
+      labelKey: "nav.backups",
       icon: "B",
-      desc: "实例备份与恢复",
+      descKey: "desc.backups",
       factory: () => new BackupsView(app!)
     },
     {
       key: "settings",
-      label: t("nav.settings"),
+      labelKey: "nav.settings",
       icon: "S",
-      desc: "语言 · 路径 · 缓冲",
+      descKey: "desc.settings",
       factory: () => new SettingsView(app!)
     },
     {
       key: "logs",
-      label: t("nav.logs"),
+      labelKey: "nav.logs",
       icon: "L",
-      desc: "运行日志与操作记录",
+      descKey: "desc.logs",
       factory: () => new LogsView(app!)
     },
     {
       key: "diagnostics",
-      label: t("nav.diagnostics"),
+      labelKey: "nav.diagnostics",
       icon: "D",
-      desc: "环境自检 · 端口 · 磁盘",
+      descKey: "desc.diagnostics",
       factory: () => new DiagnosticsView(app!)
     },
     {
       key: "about",
-      label: t("nav.about"),
+      labelKey: "nav.about",
       icon: "A",
-      desc: "作者 · QQ 群 · 友链",
+      descKey: "desc.about",
       factory: () => new AboutView(app!)
     }
   ];
@@ -243,7 +245,7 @@ function bootstrap() {
   };
   instanceService.onFailure = (instanceUuid, message) => {
     const name = instanceService.get(instanceUuid)?.config.nickname ?? instanceUuid;
-    app?.message(`${name} 启动失败：${message}`, "error");
+    app?.message(t("msg.startFailed", { name, msg: message }), "error");
   };
   instanceService.onNotice = (message, level) => {
     app?.message(message, level);
@@ -257,7 +259,7 @@ function bootstrap() {
   const columns = Number(process.stdout.columns) || 0;
   const rows = Number(process.stdout.rows) || 0;
   if ((columns && columns < 80) || (rows && rows < 20)) {
-    app.message(`当前终端 ${columns}x${rows}，窗口偏小，建议至少 80x24`, "warn");
+    app.message(t("msg.smallTerminal", { columns, rows }), "warn");
   }
 
   logger.info(`[TUI] Started, ${InstanceSubsystem.getInstances().length} instance(s) loaded.`);

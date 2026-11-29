@@ -1,4 +1,7 @@
 declare global {
+  /** Product version injected by webpack DefinePlugin (see daemon/webpack.config.js). */
+  const __CRAFTDOCK_VERSION__: string;
+
   interface IGlobalInstanceConfig {
     nickname: string;
     startCommand: string;

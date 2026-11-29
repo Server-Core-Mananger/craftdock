@@ -56,12 +56,12 @@ export class FilesView extends BaseView {
 
   get hints(): string {
     if (this.selected.size) {
-      return `${t("files.batch", { n: this.selected.size })}  x 删除  z 压缩  Space 取消  Esc 返回`;
+      return `${t("files.batch", { n: this.selected.size })}  ${t("files.hintSelected")}`;
     }
     if (this.searchResults) {
-      return "↑↓ 选择   Enter 打开   f 重新搜索   Esc 返回当前目录";
+      return t("files.hintSearch");
     }
-    return "Enter 打开  ⌫ 上级  Space 多选  e 编辑  x 删除  c 复制  v 移动  z 压缩  u 解压  p 上传  d 下载  n 新建  f 递归搜索  / 筛选  Esc 返回";
+    return t("files.hint");
   }
 
   protected build() {
@@ -112,7 +112,7 @@ export class FilesView extends BaseView {
       );
       this.showParent = this.relPath !== "." && this.relPath !== "";
       const items: string[] = [];
-      if (this.showParent) items.push(c(PAL.yellow, "  ↑  上级目录"));
+      if (this.showParent) items.push(c(PAL.yellow, `  ${t("files.parent")}`));
       const contentWidth = this.contentWidth();
       const nameWidth = Math.max(20, contentWidth - 46);
       this.tableHeader.setContent(
@@ -139,7 +139,7 @@ export class FilesView extends BaseView {
       const metaParts = [this.displayPath()];
       if (this.filter) metaParts.push(t("files.filter", { q: this.filter }));
       if (this.selected.size) metaParts.push(t("files.batch", { n: this.selected.size }));
-      metaParts.push(`${this.entries.length} 项`);
+      metaParts.push(t("files.itemCount", { n: this.entries.length }));
       metaParts.push(result.absolutePath);
       this.updatePage(
         instanceService.get(this.instanceUuid)?.config.nickname ?? "",
@@ -169,7 +169,7 @@ export class FilesView extends BaseView {
     const width = this.contentWidth();
     const nameWidth = Math.max(20, width - 30);
     this.tableHeader.setContent(
-      c(PAL.dim, `  ${padDisplay("路径", nameWidth)} ${padDisplay(t("common.size"), 10)}`)
+      c(PAL.dim, `  ${padDisplay(t("common.path"), nameWidth)} ${padDisplay(t("common.size"), 10)}`)
     );
     const items = results.map((result) => {
       const rel = escapeTags(
@@ -179,13 +179,13 @@ export class FilesView extends BaseView {
       const size = padDisplay(result.isDir ? "-" : formatBytes(result.size), 10);
       return `${icon} ${result.isDir ? c(PAL.bright, rel) : rel} ${c(PAL.muted, size)}`;
     });
-    if (!items.length) items.push(c(PAL.dim, `未找到匹配「${escapeTags(this.searchQuery)}」的文件`));
+    if (!items.length) items.push(c(PAL.dim, t("files.searchNoMatch", { q: escapeTags(this.searchQuery) })));
     const previous = this.list.selected ?? 0;
     this.list.setItems(items);
     this.list.select(Math.min(previous, items.length - 1));
     this.updatePage(
       instanceService.get(this.instanceUuid)?.config.nickname ?? "",
-      `搜索「${this.searchQuery}」 · ${results.length} 项`,
+      t("files.searchMeta", { q: this.searchQuery, n: results.length }),
       t("inst.title")
     );
     this.app.ui.render();
@@ -194,20 +194,20 @@ export class FilesView extends BaseView {
   /** Ask for a keyword and walk the instance directory (max depth 8 / 300 hits). */
   private search() {
     this.app.ui.prompt({
-      title: "递归搜索文件",
-      label: "文件名关键字",
+      title: t("files.searchTitle"),
+      label: t("files.searchLabel"),
       value: this.searchQuery,
       onSubmit: (value) => {
         const keyword = value.trim();
         if (!keyword) return false;
         this.searchQuery = keyword;
-        const close = this.app.ui.busy("正在搜索文件…");
+        const close = this.app.ui.busy(t("files.searching"));
         void this.walkFiles(keyword.toLowerCase())
           .then((results) => {
             if (this.isDisposed) return;
             this.searchResults = results;
             this.renderSearch();
-            this.app.message(`搜索完成：${results.length} 项匹配`, "info");
+            this.app.message(t("files.searchDone", { n: results.length }), "info");
           })
           .catch((error) => this.app.message(error?.message ?? String(error), "error"))
           .finally(() => close());

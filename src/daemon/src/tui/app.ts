@@ -8,14 +8,15 @@ import { instanceService } from "./service/instance_service";
 import { frpcManager } from "./service/frpc_manager";
 import javaManager from "../service/java_manager";
 import { MenuView } from "./views/menu_view";
-import { blessed, c, displayWidth, formatHints, PAL, plain, rule, truncateDisplay, type UiKey } from "./ui";
+import { blessed, c, displayWidth, escapeTags, formatHints, PAL, plain, rule, truncateDisplay, type UiKey } from "./ui";
 import { Ui } from "./ui";
 
 export interface SectionDef {
   key: string;
-  label: string;
+  /** Lang key (not the translated text) so a runtime language switch applies. */
+  labelKey: string;
   icon: string;
-  desc?: string;
+  descKey?: string;
   factory: () => IView;
 }
 
@@ -168,10 +169,10 @@ export class App implements AppLike {
   private renderBrand() {
     const width = Number(this.ui.screen.width) || 120;
     const left = ` ${c(PAL.bright, "CraftDock")}  ${c(PAL.muted, t("app.tagline"))}`;
-    const right = `${c(PAL.dim, "v1.0.0")} ${c(PAL.dim, "·")} ${c(PAL.dim, "Designed By")} ${c(
-      PAL.accent,
-      "mmm"
-    )} `;
+    const right = `${c(PAL.dim, `v${__CRAFTDOCK_VERSION__}`)} ${c(PAL.dim, "·")} ${c(
+      PAL.dim,
+      "Designed By"
+    )} ${c(PAL.accent, "mmm")} `;
     const gap = Math.max(1, width - 4 - displayWidth(plain(left)) - displayWidth(plain(right)));
     this.brandBar.setContent(left + " ".repeat(gap) + right);
   }
@@ -255,7 +256,7 @@ export class App implements AppLike {
       // Sub pages show their parent section so the nesting level is obvious.
       const section = this.sections[this.activeSection];
       const title =
-        section && this.backStack.length > 0 ? `${section.label} › ${view.title}` : view.title;
+        section && this.backStack.length > 0 ? `${t(section.labelKey)} › ${view.title}` : view.title;
       this.content.setLabel?.(` ┤ ${truncateDisplay(title, maxTitle)} ├ `);
     }
     if (on === this.frameOn) return;
@@ -280,8 +281,9 @@ export class App implements AppLike {
   }
 
   rebuildSidebar() {
+    // The tagline is localised too, so always repaint the brand bar.
+    this.renderBrand();
     if (this.isHome) this.home();
-    else this.renderBrand();
   }
 
   /** Re-apply the active palette to the persistent shell and repaint the page. */
@@ -359,17 +361,17 @@ export class App implements AppLike {
   private showHelp() {
     const view = this.currentView;
     const body = [
-      c(PAL.accent, "全局快捷键"),
-      "Ctrl+C  退出程序",
-      "Esc     返回上一级 / 主菜单",
-      "?       显示本帮助",
+      c(PAL.accent, t("help.global")),
+      t("help.quit"),
+      t("help.back"),
+      t("help.help"),
       "",
-      c(PAL.accent, `当前页面：${view?.title ?? "主菜单"}`),
-      view?.hints || "（无）",
+      c(PAL.accent, t("help.current", { title: view?.title ?? t("menu.title") })),
+      view?.hints || t("help.none"),
       "",
-      c(PAL.dim, "底部状态栏也会显示当前页面的常用按键")
+      c(PAL.dim, t("help.footer"))
     ].join("\n");
-    this.ui.alert("快捷键帮助", body);
+    this.ui.alert(t("help.title"), body);
   }
 
   // ---------------------------------------------------------------------- mouse
@@ -450,13 +452,34 @@ export class App implements AppLike {
         : this.messageLevel === "warn"
         ? "!"
         : "›";
-    const text = this.messageText || t("app.ready");
+    // Messages carry long paths and English text; clip them so the single-row
+    // bar cannot wrap and break the layout below.
+    const barWidth = Math.max(
+      20,
+      (Number(this.messageBar.width) || Number(this.ui.screen.width) || 120) - 6
+    );
+    const text = escapeTags(truncateDisplay(plain(this.messageText || t("app.ready")), barWidth));
     this.messageBar.setContent(` ${c(color, icon)} ${c(PAL.muted, text)}`);
   }
 
   private renderFooter() {
     const hints = this.currentView?.hints ?? "";
+    this.syncFooterHeight(hints);
     this.footer.setContent(` ${formatHints(hints)} `);
+  }
+
+  /**
+   * English hint lines are roughly twice as wide as the Chinese ones, so a
+   * single row would clip the trailing shortcuts. Grow the footer to two rows
+   * only when the text does not fit.
+   */
+  private syncFooterHeight(hints: string) {
+    const width = Number(this.ui.screen.width) || 120;
+    const height = displayWidth(hints) + 4 > width ? 2 : 1;
+    if (Number(this.footer.height) === height) return;
+    this.footer.height = height;
+    this.messageBar.bottom = height;
+    this.content.bottom = height + 1;
   }
 
   quit() {

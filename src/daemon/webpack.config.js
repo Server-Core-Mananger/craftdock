@@ -1,5 +1,13 @@
 const path = require("path");
+const webpack = require("webpack");
 const nodeExternals = require("webpack-node-externals");
+
+/**
+ * Product version, injected as `__CRAFTDOCK_VERSION__`. The release ships a
+ * single executable with no package.json next to it, so the version must be
+ * baked in at build time instead of being read from disk at runtime.
+ */
+const CRAFTDOCK_VERSION = require("../package.json").version;
 
 /**
  * Optional native-acceleration packages that are loaded by their consumers
@@ -38,6 +46,11 @@ function externalNativeNodeBinary({ request }, callback) {
 module.exports = {
   mode: "production",
   entry: "./src/app.ts",
+  plugins: [
+    new webpack.DefinePlugin({
+      __CRAFTDOCK_VERSION__: JSON.stringify(CRAFTDOCK_VERSION)
+    })
+  ],
   module: {
     rules: [
       {

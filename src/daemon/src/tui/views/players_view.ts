@@ -1,5 +1,5 @@
-import fs from "fs-extra";
 import path from "path";
+import { promises as fsp } from "fs";
 import Instance from "../../entity/instance/instance";
 import { BaseView, type AppLike } from "../base";
 import { c, createFlatList, escapeTags, PAL, padDisplay, truncateDisplay, type UiKey } from "../ui";
@@ -38,7 +38,7 @@ export class PlayersView extends BaseView {
   }
 
   get hints(): string {
-    return "k 踢出  b 封禁  p 解封  a 加白名单  o 设为 OP  x 移除  r 刷新  Esc 返回";
+    return t("players.hint");
   }
 
   protected build() {
@@ -47,19 +47,31 @@ export class PlayersView extends BaseView {
     this.list = createFlatList(this.root, 2);
     this.main = this.list;
     this.list.focus();
-    this.refresh();
+    void this.refresh();
   }
 
-  refresh() {
-    if (!this.list) return;
-    this.players = this.loadPlayers();
+  private loading = false;
+
+  async refresh() {
+    if (!this.list || this.loading) return;
+    this.loading = true;
+    try {
+      this.players = await this.loadPlayers();
+      if (this.isDisposed || !this.list) return;
+      this.render();
+    } finally {
+      this.loading = false;
+    }
+  }
+
+  private render() {
     const width = this.contentWidth();
     const nameWidth = Math.max(16, Math.min(28, Math.floor(width * 0.3)));
     const items = this.players.map((player) => {
       const tags = [
-        player.online ? c(PAL.green, "在线") : "",
+        player.online ? c(PAL.green, t("players.online")) : "",
         player.op ? c(PAL.magenta, "OP") : "",
-        player.whitelisted ? c(PAL.green, "白名单") : ""
+        player.whitelisted ? c(PAL.green, t("players.whitelisted")) : ""
       ]
         .filter(Boolean)
         .join(" ");
@@ -78,7 +90,7 @@ export class PlayersView extends BaseView {
     const online = this.players.filter((player) => player.online).length;
     this.updatePage(
       this.instance?.config.nickname ?? "",
-      `${this.players.length} 位玩家 · 在线 ${online}`,
+      t("players.summary", { total: this.players.length, online }),
       t("inst.title")
     );
     this.app.ui.render();
@@ -88,20 +100,20 @@ export class PlayersView extends BaseView {
     return this.instance?.absoluteCwdPath() ?? "";
   }
 
-  private readJson<T>(file: string): T[] {
+  private async readJson<T>(file: string): Promise<T[]> {
     try {
       const target = path.join(this.baseDir(), file);
-      if (!fs.existsSync(target)) return [];
-      const data = JSON.parse(fs.readFileSync(target, "utf-8"));
+      const text = await fsp.readFile(target, "utf-8");
+      const data = JSON.parse(text);
       return Array.isArray(data) ? data : [];
     } catch (error) {
       return [];
     }
   }
 
-  private loadPlayers(): PlayerEntry[] {
+  private async loadPlayers(): Promise<PlayerEntry[]> {
     const map = new Map<string, PlayerEntry>();
-    for (const item of this.readJson<any>("whitelist.json")) {
+    for (const item of await this.readJson<any>("whitelist.json")) {
       const key = String(item.uuid ?? item.name ?? "").toLowerCase();
       if (!key) continue;
       map.set(key, {
@@ -112,7 +124,7 @@ export class PlayersView extends BaseView {
         online: false
       });
     }
-    for (const item of this.readJson<any>("ops.json")) {
+    for (const item of await this.readJson<any>("ops.json")) {
       const key = String(item.uuid ?? item.name ?? "").toLowerCase();
       if (!key) continue;
       const existing = map.get(key);
@@ -158,7 +170,7 @@ export class PlayersView extends BaseView {
 
   private requireRunning(): boolean {
     if (this.instance?.status() !== Instance.STATUS_RUNNING) {
-      this.app.message("请先启动服务器：白名单与 OP 命令需要服务器在线执行", "warn");
+      this.app.message(t("players.needRunning"), "warn");
       return false;
     }
     return true;
@@ -168,12 +180,12 @@ export class PlayersView extends BaseView {
     if (!this.requireRunning()) return;
     this.app.ui.prompt({
       title: t("players.addWhitelist"),
-      label: "玩家名",
+      label: t("players.nameLabel"),
       value: "",
       onSubmit: (value) => {
         const name = value.trim();
         if (!name) return false;
-        void this.send(`whitelist add ${name}`, `${name} 已加入白名单`);
+        void this.send(`whitelist add ${name}`, t("players.addedWhitelist", { name }));
       }
     });
   }
@@ -182,12 +194,12 @@ export class PlayersView extends BaseView {
     if (!this.requireRunning()) return;
     this.app.ui.prompt({
       title: t("players.addOp"),
-      label: "玩家名",
+      label: t("players.nameLabel"),
       value: "",
       onSubmit: (value) => {
         const name = value.trim();
         if (!name) return false;
-        void this.send(`op ${name}`, `${name} 已设为 OP`);
+        void this.send(`op ${name}`, t("players.opGranted", { name }));
       }
     });
   }
@@ -196,13 +208,13 @@ export class PlayersView extends BaseView {
     if (!this.requireRunning()) return;
     const player = this.selectedPlayer();
     this.app.ui.prompt({
-      title: "踢出玩家",
-      label: "玩家名",
+      title: t("players.kickTitle"),
+      label: t("players.nameLabel"),
       value: player?.name ?? "",
       onSubmit: (value) => {
         const name = value.trim();
         if (!name) return false;
-        void this.send(`kick ${name}`, `${name} 已被踢出`);
+        void this.send(`kick ${name}`, t("players.kicked", { name }));
         return true;
       }
     });
@@ -212,13 +224,13 @@ export class PlayersView extends BaseView {
     if (!this.requireRunning()) return;
     const player = this.selectedPlayer();
     this.app.ui.prompt({
-      title: "封禁玩家",
-      label: "玩家名",
+      title: t("players.banTitle"),
+      label: t("players.nameLabel"),
       value: player?.name ?? "",
       onSubmit: (value) => {
         const name = value.trim();
         if (!name) return false;
-        void this.send(`ban ${name}`, `${name} 已被封禁`);
+        void this.send(`ban ${name}`, t("players.banned", { name }));
         return true;
       }
     });
@@ -228,13 +240,13 @@ export class PlayersView extends BaseView {
     if (!this.requireRunning()) return;
     const player = this.selectedPlayer();
     this.app.ui.prompt({
-      title: "解封玩家",
-      label: "玩家名",
+      title: t("players.pardonTitle"),
+      label: t("players.nameLabel"),
       value: player?.name ?? "",
       onSubmit: (value) => {
         const name = value.trim();
         if (!name) return false;
-        void this.send(`pardon ${name}`, `${name} 已解封`);
+        void this.send(`pardon ${name}`, t("players.pardoned", { name }));
         return true;
       }
     });
@@ -259,7 +271,7 @@ export class PlayersView extends BaseView {
     // Join/leave lines update the online set; refresh quietly every 2 seconds.
     if (Date.now() - this.lastTick < 2000) return;
     this.lastTick = Date.now();
-    this.refresh();
+    void this.refresh();
   }
 
   private remove() {
@@ -269,37 +281,42 @@ export class PlayersView extends BaseView {
       return;
     }
     if (player.uuid === "-") {
-      this.app.message("该玩家只出现在在线列表里，不在白名单/OP 中（可用 b 封禁）", "warn");
+      this.app.message(t("players.onlineOnly"), "warn");
       return;
     }
     this.app.ui.confirm(
       t("players.remove"),
-      `${player.name}（白名单/OP）`,
+      t("players.removeConfirm", { name: player.name }),
       () => {
         if (this.instance?.status() === Instance.STATUS_RUNNING) {
-          void this.send(`whitelist remove ${player.name}`, `${player.name} 已移出白名单（OP 请用 deop）`);
+          void this.send(`whitelist remove ${player.name}`, t("players.removedRunning", { name: player.name }));
           return;
         }
-        this.removeOffline(player);
+        void this.removeOffline(player);
       }
     );
   }
 
-  private removeOffline(player: PlayerEntry) {
+  private async removeOffline(player: PlayerEntry) {
     try {
-      const filter = (file: string) => {
+      const filter = async (file: string) => {
         const target = path.join(this.baseDir(), file);
-        if (!fs.existsSync(target)) return;
-        const list = this.readJson<any>(file).filter(
+        let text: string;
+        try {
+          text = await fsp.readFile(target, "utf-8");
+        } catch (error) {
+          return;
+        }
+        const list = (JSON.parse(text) as any[]).filter(
           (item) => String(item.uuid ?? item.name ?? "").toLowerCase() !== player.uuid.toLowerCase()
         );
-        fs.writeFileSync(target, JSON.stringify(list, null, 2), "utf-8");
+        await fsp.writeFile(target, JSON.stringify(list, null, 2), "utf-8");
       };
-      filter("whitelist.json");
-      filter("ops.json");
-      this.app.message(`${player.name} 已从白名单/OP 中移除`, "success");
+      await filter("whitelist.json");
+      await filter("ops.json");
+      this.app.message(t("players.removed", { name: player.name }), "success");
       opsLog.add("player", `remove ${player.name}`, "success");
-      this.refresh();
+      void this.refresh();
     } catch (error: any) {
       this.app.message(error?.message ?? String(error), "error");
     }
@@ -331,7 +348,7 @@ export class PlayersView extends BaseView {
         return;
       case "r":
       case "R":
-        this.refresh();
+        void this.refresh();
         return;
     }
   }

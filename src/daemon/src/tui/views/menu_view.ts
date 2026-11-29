@@ -30,7 +30,7 @@ export class MenuView extends BaseView {
   }
 
   get hints(): string {
-    return "↑↓ 选择   Enter 确认   Esc 返回";
+    return t("menu.hint");
   }
 
   protected build() {
@@ -52,11 +52,13 @@ export class MenuView extends BaseView {
     const instances = instanceService.list();
     const running = instances.filter((instance) => instance.status() === Instance.STATUS_RUNNING).length;
     const result: MenuItem[] = this.sections.map((section) => {
-      let desc = section.desc ?? "";
-      if (section.key === "instances") desc = `${instances.length} 个实例 · 运行 ${running}`;
-      if (section.key === "java") desc = `${javaManager.list().length} 个运行时`;
+      let desc = section.descKey ? t(section.descKey) : "";
+      if (section.key === "instances") {
+        desc = t("menu.instancesDesc", { n: instances.length, running });
+      }
+      if (section.key === "java") desc = t("menu.javaDesc", { n: javaManager.list().length });
       return {
-        label: section.label,
+        label: t(section.labelKey),
         desc,
         run: () => this.app.openSection(section.key)
       };

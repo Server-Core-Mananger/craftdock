@@ -5,6 +5,7 @@ import path from "path";
 import { pipeline } from "stream";
 import logger from "../../service/log";
 import InstanceSubsystem from "../../service/system_instance";
+import { t } from "../lang";
 import { mslService } from "./msl_service";
 
 const BMCLAPI_SERVER = "https://bmclapi2.bangbang93.com/version";
@@ -61,7 +62,7 @@ class VanillaService {
       }),
       async () => {
         const url = await this.officialServerUrl(mcVersion);
-        if (!url) throw new Error("官方下载地址获取失败");
+        if (!url) throw new Error(t("srv.err.officialUrl"));
         return { name: "Mojang", url };
       }
     ];
@@ -99,7 +100,7 @@ class VanillaService {
         await fs.remove(temp).catch(() => undefined);
       }
     }
-    throw lastError ?? new Error("原版服务端下载失败");
+    throw lastError ?? new Error(t("srv.err.vanillaDownload"));
   }
 
   private async officialServerUrl(version: string): Promise<string | undefined> {
@@ -120,7 +121,7 @@ class VanillaService {
         .on("error", reject);
     });
     if (hash.toLowerCase() !== expected.toLowerCase()) {
-      throw new Error("sha256 校验失败");
+      throw new Error(t("srv.err.sha256"));
     }
   }
 

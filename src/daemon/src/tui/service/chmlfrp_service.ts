@@ -1,5 +1,6 @@
 import axios from "axios";
 import logger from "../../service/log";
+import { t } from "../lang";
 
 const API = "https://cf-v2.uapis.cn";
 const USER_AGENT = "CraftDock/1.0 (MCSManager Custom TUI)";
@@ -30,7 +31,7 @@ interface ChmlResponse {
 }
 
 function messageOf(data: ChmlResponse): string {
-  return String(data?.msg ?? data?.state ?? "ChmlFrp 请求失败");
+  return String(data?.msg ?? data?.state ?? t("frp.err.chmlRequest"));
 }
 
 /**
@@ -107,7 +108,7 @@ class ChmlFrpService {
       tunnelName: tunnel.name
     });
     const text = typeof data.data === "string" ? data.data : "";
-    if (!text.trim()) throw new Error("ChmlFrp 未返回 frpc 配置");
+    if (!text.trim()) throw new Error(t("frp.err.chmlNoConfig"));
     return text;
   }
 

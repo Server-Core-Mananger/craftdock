@@ -1,6 +1,8 @@
 import fs from "fs-extra";
 import path from "path";
-import { execFileSync, spawnSync } from "child_process";
+import { promises as fsp } from "fs";
+import { execFile } from "child_process";
+import { promisify } from "util";
 import { pipeline } from "stream";
 import axios from "axios";
 import { URL } from "url";
@@ -10,6 +12,7 @@ import downloadManager from "../../service/download_manager";
 import javaManager from "../../service/java_manager";
 import { mslService } from "./msl_service";
 import logger from "../../service/log";
+import { t } from "../lang";
 import FileManager from "../../service/system_file";
 import { extractZip } from "./zip_service";
 
@@ -24,6 +27,17 @@ export interface JavaRuntimeView {
 }
 
 const ADOPTIUM_BINARY = "https://api.adoptium.net/v3/binary/latest";
+
+const execFileAsync = promisify(execFile);
+
+/** True when `target` exists and is a regular file. */
+async function isFile(target: string): Promise<boolean> {
+  try {
+    return (await fsp.stat(target)).isFile();
+  } catch (error) {
+    return false;
+  }
+}
 
 class JavaService {
   private progress = new Map<string, number>();
@@ -76,7 +90,7 @@ class JavaService {
     const zipPath = path.join(javaPath, "jdk.zip");
 
     try {
-      fs.mkdirsSync(javaPath);
+      await fs.ensureDir(javaPath);
       const urls = await this.resolveDownloadUrls(version);
       let lastError: any;
       let downloaded = false;
@@ -95,15 +109,15 @@ class JavaService {
           await fs.remove(zipPath).catch(() => undefined);
         }
       }
-      if (!downloaded) throw lastError ?? new Error("下载失败");
+      if (!downloaded) throw lastError ?? new Error(t("java.err.download"));
       this.progress.set(id, 100);
       onProgress?.(100);
 
       await extractZip(zipPath, javaPath);
       await fs.remove(zipPath).catch(() => undefined);
 
-      const home = this.findJavaHome(javaPath);
-      if (!home) throw new Error("解压后未找到 java 可执行文件");
+      const home = await this.findJavaHome(javaPath);
+      if (!home) throw new Error(t("java.err.noBinary"));
 
       info.path = home;
       info.downloading = false;
@@ -191,15 +205,21 @@ class JavaService {
     });
   }
 
-  private findJavaHome(root: string): string | undefined {
+  private async findJavaHome(root: string): Promise<string | undefined> {
     const exe = process.platform === "win32" ? "java.exe" : "java";
     const direct = path.join(root, "bin", exe);
-    if (fs.existsSync(direct)) return root;
-    for (const dir of fs.readdirSync(root)) {
+    if (await isFile(direct)) return root;
+    let children: string[] = [];
+    try {
+      children = await fsp.readdir(root);
+    } catch (error) {
+      return undefined;
+    }
+    for (const dir of children) {
       const candidate = path.join(root, dir);
       try {
-        if (!fs.statSync(candidate).isDirectory()) continue;
-        if (fs.existsSync(path.join(candidate, "bin", exe))) return candidate;
+        if (!(await fsp.stat(candidate)).isDirectory()) continue;
+        if (await isFile(path.join(candidate, "bin", exe))) return candidate;
       } catch (error) {
         // ignore
       }
@@ -214,27 +234,28 @@ class JavaService {
   }
 
   /** Detect Java runtimes already installed on the host and register them. */
-  scanSystem(): number {
+  async scanSystem(): Promise<number> {
     const exeName = process.platform === "win32" ? "java.exe" : "java";
     const candidates = new Set<string>();
 
-    const addCandidate = (javaExe: string) => {
+    const addCandidate = async (javaExe: string) => {
       try {
         const normalized = path.normalize(javaExe);
-        if (fs.existsSync(normalized)) candidates.add(normalized);
+        if (await isFile(normalized)) candidates.add(normalized);
       } catch (error) {}
     };
 
-    if (process.env.JAVA_HOME) addCandidate(path.join(process.env.JAVA_HOME, "bin", exeName));
+    if (process.env.JAVA_HOME) await addCandidate(path.join(process.env.JAVA_HOME, "bin", exeName));
 
     try {
-      const output = execFileSync(process.platform === "win32" ? "where" : "which", [exeName], {
-        encoding: "utf-8",
-        timeout: 5000,
-        windowsHide: true
-      });
-      for (const line of output.split(/\r?\n/)) {
-        if (line.trim()) addCandidate(line.trim());
+      // `where` / `which` plus `java -version` are slow; never block the UI.
+      const { stdout } = await execFileAsync(
+        process.platform === "win32" ? "where" : "which",
+        [exeName],
+        { encoding: "utf-8", timeout: 5000, windowsHide: true }
+      );
+      for (const line of String(stdout ?? "").split(/\r?\n/)) {
+        if (line.trim()) await addCandidate(line.trim());
       }
     } catch (error) {}
 
@@ -254,12 +275,15 @@ class JavaService {
       roots.push("/usr/lib/jvm", "/usr/java", "/opt/java");
     }
     for (const root of roots) {
+      let dirs: string[] = [];
       try {
-        if (!fs.existsSync(root)) continue;
-        for (const dir of fs.readdirSync(root)) {
-          addCandidate(path.join(root, dir, "bin", exeName));
-        }
-      } catch (error) {}
+        dirs = await fsp.readdir(root);
+      } catch (error) {
+        continue;
+      }
+      for (const dir of dirs) {
+        await addCandidate(path.join(root, dir, "bin", exeName));
+      }
     }
 
     let added = 0;
@@ -269,7 +293,7 @@ class JavaService {
       if (homes.has(home.toLowerCase())) continue;
       homes.add(home.toLowerCase());
       try {
-        const version = this.detectJavaVersion(javaExe);
+        const version = await this.detectJavaVersion(javaExe);
         const id = `system_${version}`;
         if (javaManager.exists(id)) continue;
         const info = new JavaInfo("system", Date.now(), String(version));
@@ -283,13 +307,20 @@ class JavaService {
     return added;
   }
 
-  private detectJavaVersion(javaExe: string): string {
-    const result = spawnSync(javaExe, ["-version"], {
-      encoding: "utf-8",
-      timeout: 5000,
-      windowsHide: true
-    });
-    const text = `${result.stdout ?? ""}\n${result.stderr ?? ""}`;
+  private async detectJavaVersion(javaExe: string): Promise<string> {
+    let text = "";
+    try {
+      const { stdout, stderr } = await execFileAsync(javaExe, ["-version"], {
+        encoding: "utf-8",
+        timeout: 5000,
+        windowsHide: true,
+        maxBuffer: 1024 * 1024
+      });
+      text = `${stdout ?? ""}\n${stderr ?? ""}`;
+    } catch (error: any) {
+      // `java -version` writes to stderr; some builds still exit non-zero.
+      text = `${error?.stdout ?? ""}\n${error?.stderr ?? ""}`;
+    }
     const match = /version "(\d+)(?:\.(\d+))?/i.exec(text);
     if (!match) return "unknown";
     const major = Number(match[1]);

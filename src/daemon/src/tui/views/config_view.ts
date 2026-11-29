@@ -2,7 +2,7 @@ import fs from "fs-extra";
 import path from "path";
 import Instance from "../../entity/instance/instance";
 import { BaseView, type AppLike } from "../base";
-import { blessed, c, createFlatList, escapeTags, PAL, padDisplay, truncateDisplay, type UiKey } from "../ui";
+import { blessed, c, createFlatList, displayWidth, escapeTags, PAL, padDisplay, truncateDisplay, type UiKey } from "../ui";
 import { boolText, parseBool, parseNumber, statusText } from "../format";
 import { t } from "../lang";
 import { instanceService } from "../service/instance_service";
@@ -67,7 +67,7 @@ export class ConfigView extends BaseView {
   }
 
   get hints(): string {
-    return "Enter 编辑   s 保存   v 服务端属性   p 常用服务端配置   Esc 返回";
+    return t("cfg.hint");
   }
 
   private loadValues() {
@@ -110,7 +110,7 @@ export class ConfigView extends BaseView {
 
   protected build() {
     const name = this.instance?.config.nickname ?? "";
-    this.page(name, "实例配置", t("inst.title"));
+    this.page(name, t("cfg.subtitle"), t("inst.title"));
     this.list = createFlatList(this.root, 2);
     this.list.on("select", () => this.editSelected());
     this.main = this.list;
@@ -121,12 +121,17 @@ export class ConfigView extends BaseView {
   refresh() {
     if (!this.list) return;
     const contentWidth = this.contentWidth();
-    const labelWidth = 30;
+    // English labels are longer than the Chinese ones the column was tuned for;
+    // size it to the active language so values stay aligned.
+    const labelWidth = Math.min(
+      34,
+      Math.max(26, ...FIELDS.map((field) => displayWidth(t(field.label))))
+    );
     const valueWidth = Math.max(16, contentWidth - labelWidth - 8);
     const items = FIELDS.map((field) => {
       const raw = this.values[field.key] ?? "";
       const display = field.kind === "secret" && raw ? "*".repeat(Math.min(raw.length, 24)) : raw;
-      return `${c(PAL.dim, padDisplay(t(field.label), labelWidth))} ${c(
+      return `${c(PAL.dim, padDisplay(truncateDisplay(t(field.label), labelWidth), labelWidth))} ${c(
         PAL.text,
         escapeTags(truncateDisplay(display || "-", valueWidth))
       )}`;

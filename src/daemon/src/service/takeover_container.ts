@@ -1,4 +1,4 @@
-import { ContainerInfo } from "dockerode";
+import type { ContainerInfo } from "dockerode";
 import DockerTakeoverCommand from "../entity/commands/docker/docker_takeover";
 import { DefaultDocker } from "./docker_service";
 import InstanceSubsystem from "./system_instance";

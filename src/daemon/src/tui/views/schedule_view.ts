@@ -47,12 +47,12 @@ export class ScheduleView extends BaseView {
   }
 
   get hints(): string {
-    return "a 新建   e 编辑   r 立即执行   x 删除   d 每日重启+备份   Enter 详情   Esc 返回";
+    return t("sch.hint");
   }
 
   protected build() {
     const name = instanceService.get(this.instanceUuid)?.config.nickname ?? "";
-    this.page(name, "计划任务", t("inst.title"));
+    this.page(name, t("sch.subtitle"), t("inst.title"));
     this.list = createFlatList(this.root, 2);
     this.list.on("select", () => this.showDetail());
     this.main = this.list;
@@ -81,7 +81,7 @@ export class ScheduleView extends BaseView {
     this.list.select(Math.min(previous, items.length - 1));
     this.updatePage(
       instanceService.get(this.instanceUuid)?.config.nickname ?? "",
-      `${this.tasks.length} 个任务`,
+      t("sch.count", { n: this.tasks.length }),
       t("inst.title")
     );
     this.app.ui.render();
@@ -117,17 +117,17 @@ export class ScheduleView extends BaseView {
    */
   private dailyRestart() {
     this.app.ui.form({
-      title: "每日重启 + 备份",
-      hint: "创建每天定时重启任务，并开启每 24 小时自动备份",
+      title: t("sch.daily.title"),
+      hint: t("sch.daily.hint"),
       fields: [
-        { key: "hour", label: "每天几点重启（0-23）", value: "4" },
-        { key: "keep", label: "自动备份保留份数", value: "5" }
+        { key: "hour", label: t("sch.daily.hour"), value: "4" },
+        { key: "keep", label: t("sch.daily.keep"), value: "5" }
       ],
       onSubmit: (values) => {
         const hour = Number(values.hour.trim());
         const keep = Number(values.keep.trim());
-        if (!Number.isInteger(hour) || hour < 0 || hour > 23) return "小时必须是 0-23 的整数";
-        if (!Number.isInteger(keep) || keep < 1) return "保留份数至少为 1";
+        if (!Number.isInteger(hour) || hour < 0 || hour > 23) return t("sch.daily.hourInvalid");
+        if (!Number.isInteger(keep) || keep < 1) return t("sch.daily.keepInvalid");
         try {
           if (this.tasks.some((task) => task.name === "daily-restart")) {
             instanceService.deleteSchedule(this.instanceUuid, "daily-restart");
@@ -147,10 +147,7 @@ export class ScheduleView extends BaseView {
             type: 2
           } as any);
           autoBackupService.set(this.instanceUuid, 24, keep);
-          this.app.message(
-            `已创建每天 ${hour}:00 重启任务，并开启每 24 小时自动备份（保留 ${keep} 份）`,
-            "success"
-          );
+          this.app.message(t("sch.daily.done", { hour, keep }), "success");
           opsLog.add("schedule daily restart", String(hour), "success");
           this.refresh();
         } catch (error: any) {

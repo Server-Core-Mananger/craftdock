@@ -3,105 +3,104 @@ import { blessed, c, displayWidth, padDisplay, PAL, truncateDisplay, type UiKey 
 import { openExternal } from "../service/browser";
 import { t } from "../lang";
 
-const SITE = "https://server-core-mananger.github.io/projects/";
-const QQ_GROUP = "1131093424";
+const SITE = "https://server-core-mananger.github.io/projects/craftdock/";
 
 interface ProjectLink {
-  name: string;
-  usage: string;
+  nameKey: string;
+  usageKey: string;
   url: string;
 }
 
 /** Projects CraftDock is built on or takes inspiration from. */
 const LINKS: ProjectLink[] = [
   {
-    name: "MCSManager",
-    usage: "守护进程内核与功能参考",
+    nameKey: "about.link.mcsm",
+    usageKey: "about.link.mcsm.usage",
     url: "https://github.com/Server-Core-Mananger/craftdock"
   },
   {
-    name: "MCSManager / PTY",
-    usage: "伪终端组件（PTY 已内置）",
+    nameKey: "about.link.pty",
+    usageKey: "about.link.pty.usage",
     url: "https://github.com/MCSManager/PTY"
   },
   {
-    name: "MCT",
-    usage: "界面布局参考",
+    nameKey: "about.link.mct",
+    usageKey: "about.link.mct.usage",
     url: "https://github.com/luoyuqwq/mct"
   },
   {
-    name: "MSL",
-    usage: "服务端镜像与功能参考",
+    nameKey: "about.link.msl",
+    usageKey: "about.link.msl.usage",
     url: "https://github.com/MSLTeam/MSL"
   },
   {
-    name: "MSLX",
-    usage: "资源下载与镜像加速参考",
+    nameKey: "about.link.mslx",
+    usageKey: "about.link.mslx.usage",
     url: "https://github.com/MSLTeam/MSLX"
   },
   {
-    name: "MSL 服务端镜像站",
-    usage: "服务端 / JDK / 资源镜像",
+    nameKey: "about.link.mslsite",
+    usageKey: "about.link.mslsite.usage",
     url: "https://www.mslmc.cn"
   },
   {
-    name: "mcimirror",
-    usage: "Modrinth / CurseForge API 镜像",
+    nameKey: "about.link.mcimirror",
+    usageKey: "about.link.mcimirror.usage",
     url: "https://mod.mcimirror.top"
   },
   {
-    name: "BMCLAPI",
-    usage: "原版服务端镜像（Paper 预取）",
+    nameKey: "about.link.bmclapi",
+    usageKey: "about.link.bmclapi.usage",
     url: "https://bmclapi.bangbang93.com"
   },
   {
-    name: "Modrinth",
-    usage: "模组 / 插件搜索与下载",
+    nameKey: "about.link.modrinth",
+    usageKey: "about.link.modrinth.usage",
     url: "https://modrinth.com"
   },
   {
-    name: "CurseForge",
-    usage: "模组 / 插件搜索与下载",
+    nameKey: "about.link.curseforge",
+    usageKey: "about.link.modrinth.usage",
     url: "https://www.curseforge.com"
   },
   {
-    name: "SpigotMC",
-    usage: "插件搜索与下载",
+    nameKey: "about.link.spigot",
+    usageKey: "about.link.spigot.usage",
     url: "https://www.spigotmc.org"
   },
   {
-    name: "Adoptium / Temurin",
-    usage: "Java 运行时",
+    nameKey: "about.link.adoptium",
+    usageKey: "about.link.adoptium.usage",
     url: "https://adoptium.net"
   },
   {
-    name: "清华 TUNA 镜像",
-    usage: "Java 下载备用源",
+    nameKey: "about.link.tuna",
+    usageKey: "about.link.tuna.usage",
     url: "https://mirrors.tuna.tsinghua.edu.cn"
   },
   {
-    name: "Sakura Frp",
-    usage: "内网穿透",
+    nameKey: "about.link.sakura",
+    usageKey: "about.link.sakura.usage",
     url: "https://www.natfrp.com"
   },
   {
-    name: "OpenFrp",
-    usage: "内网穿透（含一键建隧道）",
+    nameKey: "about.link.openfrp",
+    usageKey: "about.link.openfrp.usage",
     url: "https://www.openfrp.net"
   },
   {
-    name: "ChmlFrp",
-    usage: "内网穿透（含一键建隧道）",
+    nameKey: "about.link.chmlfrp",
+    usageKey: "about.link.openfrp.usage",
     url: "https://www.chmlfrp.com"
   },
   {
-    name: "blessed",
-    usage: "终端界面组件库",
+    nameKey: "about.link.blessed",
+    usageKey: "about.link.blessed.usage",
     url: "https://github.com/chjj/blessed"
   },
   {
-    name: "Node.js SEA",
-    usage: "单文件可执行程序打包",
+    nameKey: "about.link.sea",
+    usageKey: "about.link.sea.usage",
     url: "https://nodejs.org/api/single-executable-applications.html"
   }
 ];
@@ -154,11 +153,11 @@ export class AboutView extends BaseView {
   }
 
   get hints(): string {
-    return "↑↓ 选择链接  Enter 浏览器打开  滚轮/PgUp/PgDn 滚动  Esc 返回";
+    return t("about.hint");
   }
 
   protected build() {
-    this.page(this.title, "作者 · 友链 · 官网");
+    this.page(this.title, t("about.subtitle"));
     this.box = blessed.box({
       parent: this.root,
       top: 2,
@@ -191,25 +190,25 @@ export class AboutView extends BaseView {
     };
 
     push(c(PAL.accent, "CraftDock"));
-    for (const part of wrapPlain("原创终端 Minecraft 服务端管理器（借鉴 MCSManager 思路）", width)) {
+    for (const part of wrapPlain(t("about.tagline"), width)) {
       push(c(PAL.muted, part));
     }
     push("");
-    push(`${c(PAL.dim, "作者")}      ${c(PAL.bright, "mmm")}`);
-    push(`${c(PAL.dim, "QQ 群")}     ${c(PAL.bright, QQ_GROUP)}`);
-    for (const part of wrapPlain(`官网      ${SITE}`, width)) {
-      const text = part.startsWith("官网") ? part : `  ${part.trim()}`;
+    push(`${c(PAL.dim, t("about.author"))}      ${c(PAL.bright, "mmm")}`);
+    const website = t("about.website");
+    for (const part of wrapPlain(`${website}      ${SITE}`, width)) {
+      const text = part.startsWith(website) ? part : `  ${part.trim()}`;
       push(c(PAL.cyan, text), SITE);
     }
     push("");
-    push(c(PAL.dim, "参考与使用的项目（Enter 或点击打开）"));
+    push(c(PAL.dim, t("about.projects")));
 
     this.offsets = [];
     for (let i = 0; i < LINKS.length; i++) {
       const link = LINKS[i];
       const selected = i === this.cursor;
-      const name = padDisplay(truncateDisplay(link.name, 22), 22);
-      const usage = truncateDisplay(link.usage, Math.max(8, width - 24));
+      const name = padDisplay(truncateDisplay(t(link.nameKey), 22), 22);
+      const usage = truncateDisplay(t(link.usageKey), Math.max(8, width - 24));
       let row = `${c(PAL.bright, name)} ${c(PAL.muted, usage)}`;
       if (selected) row = `{${PAL.selectBg}-bg}${padDisplay(row, width)}{/}`;
       const start = lines.length;
@@ -221,13 +220,10 @@ export class AboutView extends BaseView {
     }
 
     push("");
-    for (const part of wrapPlain(
-      "本软件的镜像下载服务由 MSL 开服器提供（https://www.mslmc.cn），请遵守各平台的使用条款。",
-      width
-    )) {
+    for (const part of wrapPlain(t("about.thanks1"), width)) {
       push(c(PAL.dim, part));
     }
-    for (const part of wrapPlain("感谢所有开源项目与镜像服务的作者。", width)) {
+    for (const part of wrapPlain(t("about.thanks2"), width)) {
       push(c(PAL.dim, part));
     }
 
@@ -268,7 +264,7 @@ export class AboutView extends BaseView {
   private openUrl(url: string) {
     try {
       openExternal(url);
-      this.app.message(`已在浏览器打开：${url}`, "info");
+      this.app.message(t("about.opened", { url }), "info");
     } catch (error: any) {
       this.app.message(error?.message ?? String(error), "error");
     }

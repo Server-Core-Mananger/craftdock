@@ -4,6 +4,7 @@ import fs from "fs-extra";
 import path from "path";
 import logger from "../../service/log";
 import InstanceSubsystem from "../../service/system_instance";
+import { t } from "../lang";
 import { chmlFrpService } from "./chmlfrp_service";
 import { getEmbeddedAsset } from "./embedded_assets";
 import { frpStore, type FrpBinding, type FrpProvider } from "./frp_store";
@@ -48,11 +49,11 @@ class FrpcManager {
 
   /** Start the tunnel client for a binding. Throws with a readable message. */
   async start(instanceUuid: string, binding: FrpBinding, token: string): Promise<void> {
-    if (binding.provider === "sakura") throw new Error("Sakura Frp 由实例生命周期托管，无需手动启动");
-    if (this.processes.has(instanceUuid)) throw new Error("映射已在运行");
-    if (!token) throw new Error("请先设置该服务商的访问令牌");
+    if (binding.provider === "sakura") throw new Error(t("frp.err.sakuraManaged"));
+    if (this.processes.has(instanceUuid)) throw new Error(t("frp.err.mappingRunning"));
+    if (!token) throw new Error(t("frp.err.noAccessToken"));
     const instance = InstanceSubsystem.getInstance(instanceUuid);
-    if (!instance) throw new Error("实例不存在");
+    if (!instance) throw new Error(t("inst.noInstance"));
 
     const binary = await this.ensureBinary(binding.provider);
     const workDir = path.join(process.cwd(), "lib", "frp", instanceUuid);
@@ -100,11 +101,11 @@ class FrpcManager {
     child.stdout?.on("data", (chunk: Buffer) => append(chunk.toString("utf-8")));
     child.stderr?.on("data", (chunk: Buffer) => append(chunk.toString("utf-8")));
     child.on("error", (error) => {
-      append(`启动失败: ${error.message}`);
+      append(t("frp.log.startFailed", { err: error.message }));
       this.processes.delete(instanceUuid);
     });
     child.on("exit", (code) => {
-      append(`frpc 已退出（code=${code ?? "-"}）`);
+      append(t("frp.log.exited", { code: code ?? "-" }));
       this.processes.delete(instanceUuid);
     });
 
@@ -165,7 +166,7 @@ class FrpcManager {
     try {
       await extractZip(zip, outDir);
       const found = this.findExecutable(outDir);
-      if (!found) throw new Error("frpc 可执行文件不存在");
+      if (!found) throw new Error(t("frp.err.noBinary"));
       fs.copySync(found, exe);
       logger.info(`[TUI] frpc ready: ${exe}`);
       return exe;

@@ -65,4 +65,4 @@ Apache-2.0，版权归 mmm、OrangeArc655743、OrangeArtc0915。完整文本见 
 - [Textm](https://github.com/Server-Core-Mananger/Textm)：文本 / Word / Excel 编辑器
 - [TuiMonitor](https://github.com/Server-Core-Mananger/TuiMonitor)：`scm-top` 资源监控
 
-官网与文档：<https://server-core-mananger.github.io/>
+官网与文档：<https://server-core-mananger.github.io/projects/craftdock/>

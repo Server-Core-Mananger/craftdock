@@ -1,5 +1,5 @@
-import fs from "fs-extra";
 import path from "path";
+import { promises as fsp } from "fs";
 import { BaseView, type AppLike } from "../base";
 import { blessed, c, escapeTags, PAL, stripAnsi, type UiKey } from "../ui";
 import { detectLevel, paintLogLine } from "../log_style";
@@ -36,11 +36,11 @@ export class LogsView extends BaseView {
       ? t("logs.runtime")
       : this.mode === "ops"
       ? t("logs.operations")
-      : "告警记录";
+      : t("logs.alerts");
   }
 
   get hints(): string {
-    return "t 切换日志  f 过滤  E 只看异常  P 只看玩家事件  e 导出  PgUp/PgDn 滚动  r 刷新  Esc 返回";
+    return t("logs.hints");
   }
 
   protected build() {
@@ -73,7 +73,7 @@ export class LogsView extends BaseView {
     });
     this.main = this.log;
     this.log.focus();
-    this.load();
+    void this.load();
   }
 
   private renderHeader() {
@@ -84,11 +84,11 @@ export class LogsView extends BaseView {
     const parts = [
       chip("runtime", t("logs.runtime")),
       chip("ops", t("logs.operations")),
-      chip("alerts", "告警")
+      chip("alerts", t("logs.alerts.chip"))
     ];
-    if (this.filter) parts.push(c(PAL.cyan, `过滤「${escapeTags(this.filter)}」`));
-    if (this.errorsOnly) parts.push(c(PAL.red, "仅异常"));
-    if (this.playersOnly) parts.push(c(PAL.green, "仅玩家事件"));
+    if (this.filter) parts.push(c(PAL.cyan, t("logs.filterChip", { kw: escapeTags(this.filter) })));
+    if (this.errorsOnly) parts.push(c(PAL.red, t("logs.errorsOnly")));
+    if (this.playersOnly) parts.push(c(PAL.green, t("logs.playersOnly")));
     this.header.setContent(parts.join("   "));
     this.updatePage(this.title, this.sourceLabel());
   }
@@ -96,15 +96,15 @@ export class LogsView extends BaseView {
   private sourceLabel(): string {
     if (this.mode === "runtime") return LOG_PATH;
     if (this.mode === "ops") return "logs/operations.log";
-    return `最近 ${this.raw.length} 条关键字告警`;
+    return t("logs.alerts.count", { n: this.raw.length });
   }
 
   /** Lines for the current mode before filtering. */
-  private collect(): string[] {
+  private async collect(): Promise<string[]> {
     if (this.mode === "runtime") {
-      if (!fs.existsSync(LOG_PATH)) return [];
       try {
-        const text = fs.readFileSync(LOG_PATH, "utf-8");
+        // The daemon log easily grows to tens of MB; never read it synchronously.
+        const text = await fsp.readFile(LOG_PATH, "utf-8");
         return text.split("\n").slice(-MAX_LINES).map((line) => stripAnsi(line));
       } catch (error) {
         return [];
@@ -136,14 +136,19 @@ export class LogsView extends BaseView {
     return result;
   }
 
-  private load() {
+  private loading = false;
+
+  private async load() {
+    if (this.loading) return;
+    this.loading = true;
     try {
-      this.raw = this.collect();
+      this.raw = await this.collect();
+      if (this.isDisposed || !this.log) return;
       this.renderHeader();
       const lines = this.applyFilters(this.raw);
       if (!lines.length) {
         this.log.setContent(
-          c(PAL.dim, this.raw.length ? "没有匹配的行（f 修改过滤 / E 关闭仅异常）" : t("ops.empty"))
+          c(PAL.dim, this.raw.length ? t("logs.noMatch") : t("ops.empty"))
         );
       } else {
         this.log.setContent(lines.map((line) => paintLogLine(line)).join("\n"));
@@ -152,25 +157,27 @@ export class LogsView extends BaseView {
       this.app.ui.render();
     } catch (error: any) {
       this.app.message(error?.message ?? String(error), "error");
+    } finally {
+      this.loading = false;
     }
   }
 
-  private export() {
+  private async export() {
     try {
       const lines = this.applyFilters(this.raw);
       const dir = path.join(process.cwd(), "data", "Exports");
-      fs.mkdirsSync(dir);
       const stamp = new Date();
       const pad = (n: number) => String(n).padStart(2, "0");
       const name = `log-${this.mode}-${stamp.getFullYear()}${pad(stamp.getMonth() + 1)}${pad(
         stamp.getDate()
       )}-${pad(stamp.getHours())}${pad(stamp.getMinutes())}${pad(stamp.getSeconds())}.txt`;
       const target = path.join(dir, name);
-      fs.writeFileSync(target, lines.join("\n"), "utf-8");
-      this.app.message(`已导出 ${lines.length} 行到 ${target}`, "success");
+      await fsp.mkdir(dir, { recursive: true });
+      await fsp.writeFile(target, lines.join("\n"), "utf-8");
+      this.app.message(t("logs.exported", { n: lines.length, path: target }), "success");
       opsLog.add("log export", target, "success");
     } catch (error: any) {
-      this.app.message(`导出失败：${error?.message ?? error}`, "error");
+      this.app.message(t("logs.exportFailed", { err: error?.message ?? error }), "error");
     }
   }
 
@@ -179,7 +186,7 @@ export class LogsView extends BaseView {
     if (this.mode !== "alerts") return;
     if (Date.now() - this.lastRefresh < 5000) return;
     this.lastRefresh = Date.now();
-    this.load();
+    void this.load();
   }
 
   onKey(ch: string, key: UiKey) {
@@ -189,45 +196,45 @@ export class LogsView extends BaseView {
     }
     if (ch === "t") {
       this.mode = this.mode === "runtime" ? "ops" : this.mode === "ops" ? "alerts" : "runtime";
-      this.load();
+      void this.load();
       return;
     }
     if (ch === "f") {
       this.app.ui.prompt({
-        title: "日志过滤",
-        label: "关键字（留空清除）",
+        title: t("logs.filterTitle"),
+        label: t("logs.filterLabel"),
         value: this.filter,
         onSubmit: (value) => {
           this.filter = value.trim();
-          this.load();
+          void this.load();
         }
       });
       return;
     }
     if (ch === "E") {
       this.errorsOnly = !this.errorsOnly;
-      this.app.message(this.errorsOnly ? "只显示异常行" : "显示全部日志", "info");
-      this.load();
+      this.app.message(this.errorsOnly ? t("logs.toggleErrorsOn") : t("logs.showAll"), "info");
+      void this.load();
       return;
     }
     if (ch === "P") {
       this.playersOnly = !this.playersOnly;
-      this.app.message(this.playersOnly ? "只显示玩家加入/退出事件" : "显示全部日志", "info");
-      this.load();
+      this.app.message(this.playersOnly ? t("logs.togglePlayersOn") : t("logs.showAll"), "info");
+      void this.load();
       return;
     }
     if (ch === "e") {
-      this.export();
+      void this.export();
       return;
     }
     if (ch === "r") {
-      this.load();
+      void this.load();
       return;
     }
     if (ch === "c" && this.mode === "alerts") {
       instanceService.clearAlertHistory();
-      this.app.message(`告警记录已清空 ${formatClock()}`, "success");
-      this.load();
+      this.app.message(t("logs.alertsCleared", { time: formatClock() }), "success");
+      void this.load();
       return;
     }
     if (key.name === "pageup") {

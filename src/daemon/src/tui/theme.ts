@@ -39,7 +39,7 @@ export interface ThemeDef {
 export const THEMES: ThemeDef[] = [
   {
     id: "night",
-    label: "Night（蓝紫）",
+    label: "theme.night",
     palette: {
       bg: "#1a1b26",
       panel: "#16161e",
@@ -64,7 +64,7 @@ export const THEMES: ThemeDef[] = [
   },
   {
     id: "one",
-    label: "One Dark（青橙）",
+    label: "theme.one",
     palette: {
       bg: "#282c34",
       panel: "#21252b",
@@ -89,7 +89,7 @@ export const THEMES: ThemeDef[] = [
   },
   {
     id: "nord",
-    label: "Nord（冷灰蓝）",
+    label: "theme.nord",
     palette: {
       bg: "#2e3440",
       panel: "#242a34",
@@ -114,7 +114,7 @@ export const THEMES: ThemeDef[] = [
   },
   {
     id: "gruvbox",
-    label: "Gruvbox（暖棕）",
+    label: "theme.gruvbox",
     palette: {
       bg: "#282828",
       panel: "#1d2021",
@@ -139,7 +139,7 @@ export const THEMES: ThemeDef[] = [
   },
   {
     id: "catppuccin",
-    label: "Catppuccin（奶紫）",
+    label: "theme.catppuccin",
     palette: {
       bg: "#1e1e2e",
       panel: "#181825",
@@ -164,7 +164,7 @@ export const THEMES: ThemeDef[] = [
   },
   {
     id: "dracula",
-    label: "Dracula（紫粉）",
+    label: "theme.dracula",
     palette: {
       bg: "#282a36",
       panel: "#21222c",
@@ -189,7 +189,7 @@ export const THEMES: ThemeDef[] = [
   },
   {
     id: "solarized",
-    label: "Solarized（青蓝）",
+    label: "theme.solarized",
     palette: {
       bg: "#002b36",
       panel: "#00252f",
@@ -214,7 +214,7 @@ export const THEMES: ThemeDef[] = [
   },
   {
     id: "monokai",
-    label: "Monokai（高饱和）",
+    label: "theme.monokai",
     palette: {
       bg: "#272822",
       panel: "#1e1f1c",
@@ -239,7 +239,7 @@ export const THEMES: ThemeDef[] = [
   },
   {
     id: "rosepine",
-    label: "Rosé Pine（玫瑰）",
+    label: "theme.rosepine",
     palette: {
       bg: "#191724",
       panel: "#1f1d2e",
@@ -264,7 +264,7 @@ export const THEMES: ThemeDef[] = [
   },
   {
     id: "everforest",
-    label: "Everforest（森绿）",
+    label: "theme.everforest",
     palette: {
       bg: "#2d353b",
       panel: "#272e33",

@@ -35,6 +35,7 @@ export function getEmbeddedAsset(name: string): Buffer | undefined {
   }
   for (const dir of [
     path.join(process.cwd(), "assets"),
+    path.join(__dirname, "..", "assets"),
     path.join(__dirname, "..", "..", "assets"),
     path.join(__dirname, "..", "..", "..", "assets")
   ]) {

@@ -40,7 +40,7 @@ export class MslView extends BaseView {
         "",
         c(PAL.muted, t("msl.note")),
         "",
-        c(PAL.dim, "选择服务端 → 选择版本 → 输入实例名，下载完成后会自动识别启动命令。")
+        c(PAL.dim, t("msl.steps"))
       ].join("\n")
     });
     void this.loadServers();
@@ -118,7 +118,7 @@ export class MslView extends BaseView {
     close();
     if (builds.length > 1) {
       this.app.ui.select(
-        `选择构建 - ${escapeTags(server)} ${escapeTags(version)}`,
+        t("msl.selectBuild", { server: escapeTags(server), version: escapeTags(version) }),
         builds.map((build) => ({ label: escapeTags(build), value: build })),
         (build) => this.askName(category, server, version, build),
         () => this.app.back()
@@ -181,7 +181,7 @@ export class MslView extends BaseView {
 
   /** Non-blocking download animation (same spinner as the quit overlay). */
   private trackInstall(instanceUuid: string, instanceName: string) {
-    const activity = this.app.ui.activity(`下载 ${instanceName}`);
+    const activity = this.app.ui.activity(t("msl.downloading", { name: instanceName }));
     let idle = 0;
     const timer = setInterval(() => {
       const progress = instanceService.getInstallProgress(instanceUuid);
@@ -193,7 +193,7 @@ export class MslView extends BaseView {
         return;
       }
       idle = 0;
-      const phase = progress.phase === "extract" ? "解压" : "下载";
+      const phase = progress.phase === "extract" ? t("inst.phase.extract") : t("inst.phase.download");
       activity.update(`${instanceName} ${phase}`, progress.percentage);
     }, 500);
   }
@@ -202,20 +202,20 @@ export class MslView extends BaseView {
   private prefetchVanilla(instanceUuid: string, server: string, version: string) {
     if (!PAPERCLIP_SERVERS.has(server.toLowerCase())) return;
     let lastPercent = -1;
-    this.app.message(`正在预下载原版服务端 ${version}（BMCLAPI 镜像）…`, "info");
+    this.app.message(t("msl.prefetch.start", { version }), "info");
     void vanillaService
       .prefetch(instanceUuid, version, (progress) => {
         if (progress.percent === lastPercent) return;
         if (progress.percent === 0 || progress.percent % 10 !== 0) return;
         lastPercent = progress.percent;
-        this.app.message(`预下载原版服务端 ${version}：${progress.percent}%`, "info");
+        this.app.message(t("msl.prefetch.progress", { version, percent: progress.percent }), "info");
       })
       .then(() => {
-        this.app.message(`原版服务端已缓存（${version}），首次启动无需再下载`, "success");
+        this.app.message(t("msl.prefetch.done", { version }), "success");
         opsLog.add("vanilla prefetch", `${server}-${version}`, "success");
       })
       .catch((error) => {
-        this.app.message(`原版服务端预下载失败（启动时仍会自动重试）：${error?.message ?? error}`, "warn");
+        this.app.message(t("msl.prefetch.failed", { err: error?.message ?? error }), "warn");
       });
   }
 

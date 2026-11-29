@@ -1,5 +1,5 @@
 import { EventEmitter } from "events";
-import { Socket } from "socket.io";
+import type { Socket } from "socket.io";
 import RouterContext from "../entity/ctx";
 import { $t } from "../i18n";
 import { IPacket, responseError } from "../service/protocol";

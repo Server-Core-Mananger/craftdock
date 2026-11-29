@@ -1,5 +1,6 @@
 import axios from "axios";
 import logger from "../../service/log";
+import { t } from "../lang";
 
 const API = "https://api.openfrp.net";
 const USER_AGENT = "CraftDock/1.0 (MCSManager Custom TUI)";
@@ -26,13 +27,13 @@ export interface OpenFrpNode {
 }
 
 function fail(message: string): never {
-  throw new Error(message || "OpenFrp 请求失败");
+  throw new Error(message || t("frp.err.openfrpRequest"));
 }
 
 /**
  * OpenFrp open API client.
  * Docs / reference implementation: https://docs.openfrp.net and the MSL source.
- * Authentication uses the user's 访问密钥 in the raw `Authorization` header.
+ * Authentication uses the user's access key in the raw `Authorization` header.
  */
 class OpenFrpService {
   private async post(path: string, token: string, body?: unknown): Promise<any> {
@@ -48,7 +49,7 @@ class OpenFrpService {
       }
     });
     const data = response.data ?? {};
-    if (data.flag === false) fail(String(data.msg ?? "OpenFrp 请求失败"));
+    if (data.flag === false) fail(String(data.msg ?? t("frp.err.openfrpRequest")));
     return data;
   }
 

@@ -36,7 +36,7 @@ export class TerminalView extends BaseView {
   }
 
   get hints(): string {
-    return "i 输入  ↑↓ 历史  PgUp/PgDn 滚动  Ctrl+P 暂停  Ctrl+F 搜索  Ctrl+L 清屏  Esc 返回";
+    return t("term.hint");
   }
 
   /** Command input owns typed characters, so global `?` must not open help. */
@@ -174,11 +174,13 @@ export class TerminalView extends BaseView {
 
   private renderPrompt() {
     if (this.editing) {
-      this.promptBar.setContent(c(PAL.accent, "❯ ") + c(PAL.dim, this.paused ? "⏸ 已暂停" : ""));
+      this.promptBar.setContent(
+        c(PAL.accent, "❯ ") + c(PAL.dim, this.paused ? t("term.pausedChip") : "")
+      );
       return;
     }
-    const suffix = this.paused ? "   ⏸ 已暂停" : "";
-    this.promptBar.setContent(c(PAL.accent, "❯ ") + c(PAL.dim, `按 i 输入命令${suffix}`));
+    const suffix = this.paused ? `   ${t("term.pausedChip")}` : "";
+    this.promptBar.setContent(c(PAL.accent, "❯ ") + c(PAL.dim, `${t("term.inputHint")}${suffix}`));
   }
 
   private async send(command: string) {

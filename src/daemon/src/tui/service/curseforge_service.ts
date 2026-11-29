@@ -1,5 +1,6 @@
 import axios from "axios";
 import logger from "../../service/log";
+import { t } from "../lang";
 
 const TOKEN_API = "https://api.mslmc.cn/v4/software/cf_token";
 const MIRROR_API = "https://mod.mcimirror.top/curseforge/v1";
@@ -50,7 +51,7 @@ class CurseForgeService {
     } catch (error: any) {
       logger.warn(`[TUI] Cannot fetch the CurseForge token: ${error?.message ?? error}`);
     }
-    if (!this.token) throw new Error("CurseForge 暂不可用：无法获取 API Token");
+    if (!this.token) throw new Error(t("mods.err.cfToken"));
     return this.token;
   }
 
@@ -65,7 +66,7 @@ class CurseForgeService {
         logger.warn(`[TUI] CurseForge ${base} failed: ${error?.message ?? error}`);
       }
     }
-    throw new Error("CurseForge 请求失败（镜像与官方均不可用）");
+    throw new Error(t("mods.err.cfRequest"));
   }
 
   /** `type` selects the CurseForge class: 6 = mods, 5 = Bukkit plugins. */
